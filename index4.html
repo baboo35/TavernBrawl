@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Little Goats: Tavern Brawl</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    background: #120b07;
+    color: #f4e8d1;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    aspect-ratio: 16 / 9;
+    background: #1e120a;
+    border: 4px solid #6b3e1e;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Экраны меню поверх Canvas */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 10, 5, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10;
+    text-align: center;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  h1 {
+    font-size: clamp(20px, 3.6vw, 38px);
+    color: #ffcc33;
+    text-shadow: 3px 3px 0 #7a1c1c, -1px -1px 0 #000;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: clamp(11px, 1.5vw, 15px);
+    color: #d9bfa3;
+    margin-bottom: 14px;
+  }
+
+  /* Сетка выбора бойцов */
+  #roster-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 720px;
+    margin-bottom: 14px;
+  }
+
+  .fighter-card {
+    background: #2b190e;
+    border: 2px solid #7d4925;
+    border-radius: 6px;
+    padding: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+
+  .fighter-card:hover,
+  .fighter-card.selected {
+    border-color: #ffcc33;
+    background: #3f2414;
+    transform: translateY(-2px);
+    box-shadow: 0 0 12px rgba(255, 204, 51, 0.45);
+  }
+
+  .portrait-box {
+    width: 64px;
+    height: 64px;
+    background: #170d07;
+    border: 2px solid #593318;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .portrait-box canvas {
+    width: 64px;
+    height: 64px;
+  }
+
+  .fighter-name {
+    font-weight: bold;
+    font-size: clamp(12px, 1.5vw, 16px);
+    color: #fff;
+  }
+
+  .fighter-role {
+    font-size: clamp(10px, 1.1vw, 12px);
+    color: #e5b887;
+    margin-top: 2px;
+  }
+
+  .controls-hint {
+    font-size: clamp(10px, 1.2vw, 13px);
+    color: #cbb094;
+    background: rgba(0, 0, 0, 0.45);
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: 1px solid #57331a;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #d93829 0%, #8f1d14 100%);
+    color: #fff;
+    border: 2px solid #ffcc33;
+    padding: 10px 26px;
+    font-family: inherit;
+    font-size: clamp(14px, 1.8vw, 20px);
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    text-transform: uppercase;
+    box-shadow: 0 4px 0 #4a0d08;
+  }
+
+  .btn-primary:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #4a0d08;
+  }
+
+  .btn-secondary {
+    background: #3a2313;
+    color: #f4e8d1;
+    border: 2px solid #8c552b;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 4px;
+    margin-top: 8px;
+  }
+
+  /* Сенсорное управление для мобильных */
+  #mobile-controls {
+    display: none;
+    width: 100%;
+    max-width: 960px;
+    padding: 8px 12px;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a0f08;
+    border: 2px solid #4a2a14;
+    border-top: none;
+  }
+
+  @media (max-width: 820px), (pointer: coarse) {
+    #mobile-controls {
+      display: flex;
+    }
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(2, 44px);
+    gap: 4px;
+  }
+
+  .action-pad {
+    display: grid;
+    grid-template-columns: repeat(2, 56px);
+    grid-template-rows: repeat(2, 44px);
+    gap: 6px;
+  }
+
+  .touch-btn {
+    background: #331e10;
+    border: 2px solid #8a5229;
+    color: #ffdf99;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 13px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+
+  .touch-btn:active,
+  .touch-btn.pressed {
+    background: #7a2318;
+    border-color: #ffcc33;
+  }
+
+  #status-banner {
+    font-size: 12px;
+    color: #ffcc33;
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+  <!-- Экран выбора бойца -->
+  <div id="select-screen" class="overlay">
+    <h1>LITTLE GOATS: TAVERN BRAWL</h1>
+    <div class="subtitle">Массовая потасовка в таверне «Козлятник» — все против всех!</div>
+    <div id="status-banner">Загрузка спрайтов из assets/...</div>
+    <div id="roster-grid"></div>
+    <div class="controls-hint">
+      <b>Управление:</b> Стрелки / WASD — движение &nbsp;|&nbsp; <b>J / Z</b> — Удар &nbsp;|&nbsp;
+      <b>K / X</b> — Прыжок &nbsp;|&nbsp; <b>L / C</b> — Блок &nbsp;|&nbsp; <b>U / V</b> — Спецприём (Магия, 35 MP)
+    </div>
+    <button id="start-btn" class="btn-primary">В ПОТАСОВКУ!</button>
+    <button id="reload-assets-btn" class="btn-secondary" title="Повторная попытка загрузки из assets/">Перезагрузить спрайты</button>
+  </div>
+
+  <!-- Экран окончания раунда -->
+  <div id="gameover-screen" class="overlay hidden">
+    <h1 id="gameover-title">ПОБЕДА В ТАВЕРНЕ!</h1>
+    <div id="gameover-stats" class="subtitle"></div>
+    <button id="restart-btn" class="btn-primary">ЕЩЁ ПОТАСОВКУ</button>
+  </div>
+</div>
+<!-- Сенсорная панель для телефонов -->
+<div id="mobile-controls">
+  <div class="dpad">
+    <div></div>
+    <button class="touch-btn" data-key="ArrowUp">▲</button>
+    <div></div>
+    <button class="touch-btn" data-key="ArrowLeft">◀</button>
+    <button class="touch-btn" data-key="ArrowDown">▼</button>
+    <button class="touch-btn" data-key="ArrowRight">▶</button>
+  </div>
+  <div class="action-pad">
+    <button class="touch-btn" data-key="KeyJ">УДАР</button>
+    <button class="touch-btn" data-key="KeyK">ПРЫЖ</button>
+    <button class="touch-btn" data-key="KeyL">БЛОК</button>
+    <button class="touch-btn" data-key="KeyU">МАГИЯ</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // Конфигурация 6 персонажей и точные пути к файлам в папке assets/
+  const FIGHTERS_CONFIG = [
+    {
+      id: 'bogdan',
+      name: 'Багдан',
+      file: './assets/Bogdan.jpg',
+      role: 'Трактирщик • Танк',
+      maxHp: 140,
+      maxMp: 100,
+      speed: 2.35,
+      power: 16,
+      magicColor: '#ff7722',
+      magicType: 'mug',
+      accent: '#d93829'
+    },
+    {
+      id: 'anton',
+      name: 'Антон',
+      file: './assets/Anton.jpg',
+      role: 'Воин • Ближний бой',
+      maxHp: 120,
+      maxMp: 100,
+      speed: 2.8,
+      power: 15,
+      magicColor: '#ff3333',
+      magicType: 'wave',
+      accent: '#e63946'
+    },
+    {
+      id: 'pavel',
+      name: 'Паша',
+      file: './assets/Pavel.jpg',
+      role: 'Бард • Бандура',
+      maxHp: 110,
+      maxMp: 130,
+      speed: 2.9,
+      power: 13,
+      magicColor: '#ffaa00',
+      magicType: 'note',
+      accent: '#f4a261'
+    },
+    {
+      id: 'vladimir',
+      name: 'Уладзімір',
+      file: './assets/Vladimir.jpg',
+      role: 'Книжник • Маг',
+      maxHp: 105,
+      maxMp: 150,
+      speed: 2.65,
+      power: 12,
+      magicColor: '#33ccff',
+      magicType: 'orb',
+      accent: '#4cc9f0'
+    },
+    {
+      id: 'andrew',
+      name: 'Андрэй',
+      file: './assets/Andrew.jpg',
+      role: 'Следопыт • Ловкач',
+      maxHp: 115,
+      maxMp: 115,
+      speed: 3.25,
+      power: 14,
+      magicColor: '#ff4d6d',
+      magicType: 'dart',
+      accent: '#8d99ae'
+    },
+    {
+      id: 'alice',
+      name: 'Аліса',
+      file: './assets/Alice.jpg',
+      role: 'Чаровница • Вышивка',
+      maxHp: 110,
+      maxMp: 145,
+      speed: 3.0,
+      power: 13,
+      magicColor: '#ff55aa',
+      magicType: 'ornament',
+      accent: '#ff758f'
+    }
+  ];
+
+  // Индексы кадров в сетке 3x3 (слева направо, сверху вниз):
+  // 0: Idle 1, 1: Walk 1, 2: Jump 1
+  // 3: Punch 1, 4: Kick 1, 5: Block 1
+  // 6: Magic 1, 7: Hurt 1, 8: Down 1
+  const FRAME_INDEX = {
+    idle: 0,
+    walk: 1,
+    jump: 2,
+    punch: 3,
+    kick: 4,
+    block: 5,
+    magic: 6,
+    hurt: 7,
+    down: 8
+  };
+
+  // Хранилище нарезанных, очищенных от фона и отцентрированных кадров
+  const spriteSheets = {};
+  let selectedFighterId = 'bogdan';
+
+  /**
+   * Удаление фона хромакеем с учетом JPEG-артефактов сжатия
+   * и автоматическая нормализация/центрирование кадров сетки 3x3 по реальным пикселям героя.
+   */
+  function processSpriteSheet(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tCtx = tempCanvas.getContext('2d');
+    tCtx.drawImage(img, 0, 0);
+
+    const imgData = tCtx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    // Берем опорный цвет фона из левого верхнего угла (3, 3)
+    const sampleIdx = (3 * w + 3) * 4;
+    const bgR = data[sampleIdx];
+    const bgG = data[sampleIdx + 1];
+    const bgB = data[sampleIdx + 2];
+
+    const hardThreshold = 78;
+    const softThreshold = 108;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      const distBg = Math.sqrt(
+        (r - bgR) * (r - bgR) +
+        (g - bgG) * (g - bgG) +
+        (b - bgB) * (b - bgB)
+      );
+
+      const isMagenta = r > 150 && b > 150 && g < 110 && (r + b - 2 * g) > 160;
+
+      if (distBg < hardThreshold || isMagenta) {
+        data[i + 3] = 0;
+      } else if (distBg < softThreshold) {
+        const alphaFactor = (distBg - hardThreshold) / (softThreshold - hardThreshold);
+        data[i + 3] = Math.round(data[i + 3] * alphaFactor);
+        if (r > g && b > g) {
+          data[i] = Math.min(r, g + 20);
+          data[i + 2] = Math.min(b, g + 20);
+        }
+      }
+    }
+
+    tCtx.putImageData(imgData, 0, 0);
+
+    // Нарезаем сетку 3x3 и центрируем каждый кадр по нижней опорной точке (ступням)
+    const cellW = Math.floor(w / 3);
+    const cellH = Math.floor(h / 3);
+    const normSize = 128;
+    const frames = [];
+
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        const pad = 4;
+        const sx = col * cellW + pad;
+        const sy = row * cellH + pad;
+        const sw = cellW - pad * 2;
+        const sh = cellH - pad * 2;
+
+        const cellData = tCtx.getImageData(sx, sy, sw, sh).data;
+        let minX = sw, minY = sh, maxX = -1, maxY = -1;
+
+        for (let py = 0; py < sh; py++) {
+          for (let px = 0; px < sw; px++) {
+            const alpha = cellData[(py * sw + px) * 4 + 3];
+            if (alpha > 40) {
+              if (px < minX) minX = px;
+              if (px > maxX) maxX = px;
+              if (py < minY) minY = py;
+              if (py > maxY) maxY = py;
+            }
+          }
+        }
+
+        const fCanvas = document.createElement('canvas');
+        fCanvas.width = normSize;
+        fCanvas.height = normSize;
+        const fCtx = fCanvas.getContext('2d');
+        fCtx.imageSmoothingEnabled = false;
+
+        if (maxX >= minX && maxY >= minY) {
+          const bw = maxX - minX + 1;
+          const bh = maxY - minY + 1;
+          const scale = normSize / Math.max(sw, sh);
+          const dw = bw * scale;
+          const dh = bh * scale;
+          const dx = (normSize - dw) / 2;
+          const dy = normSize - dh - 4;
+
+          fCtx.drawImage(
+            tempCanvas,
+            sx + minX,
+            sy + minY,
+            bw,
+            bh,
+            dx,
+            dy,
+            dw,
+            dh
+          );
+        } else {
+          fCtx.drawImage(tempCanvas, sx, sy, sw, sh, 0, 0, normSize, normSize);
+        }
+
+        frames.push(fCanvas);
+      }
+    }
+
+    return frames;
+  }
+
+  /**
+   * Резервный процедурный пиксельный спрайт, если файл локально не открылся
+   */
+  function createFallbackFrames(cfg) {
+    const frames = [];
+    for (let idx = 0; idx < 9; idx++) {
+      const fCanvas = document.createElement('canvas');
+      fCanvas.width = 64;
+      fCanvas.height = 64;
+      const fCtx = fCanvas.getContext('2d');
+      fCtx.imageSmoothingEnabled = false;
+
+      const isDown = idx === 8;
+      fCtx.save();
+      if (isDown) {
+        fCtx.translate(32, 46);
+        fCtx.rotate(-Math.PI / 2);
+        fCtx.translate(-32, -32);
+      }
+
+      fCtx.fillStyle = cfg.accent;
+      fCtx.fillRect(20, 28, 24, 22);
+      fCtx.fillStyle = '#ffffff';
+      fCtx.fillRect(26, 31, 12, 12);
+      fCtx.fillStyle = '#d92525';
+      fCtx.fillRect(30, 33, 4, 8);
+      fCtx.fillRect(28, 35, 8, 4);
+
+      fCtx.fillStyle = '#f5ebe0';
+      fCtx.fillRect(20, 10, 24, 18);
+      fCtx.fillStyle = '#5c3a21';
+      fCtx.fillRect(18, 4, 6, 8);
+      fCtx.fillRect(40, 4, 6, 8);
+      fCtx.fillStyle = '#d92525';
+      fCtx.fillRect(18, 6, 6, 2);
+      fCtx.fillRect(40, 6, 6, 2);
+      fCtx.fillStyle = '#111';
+      fCtx.fillRect(25, 16, 3, 4);
+      fCtx.fillRect(36, 16, 3, 4);
+
+      fCtx.fillStyle = '#2b1d14';
+      const step = idx === 1 ? 4 : 0;
+      fCtx.fillRect(21 - step, 50, 8, 10);
+      fCtx.fillRect(35 + step, 50, 8, 10);
+
+      if (idx === 3 || idx === 4) {
+        fCtx.fillStyle = '#ffcc33';
+        fCtx.fillRect(44, 30, 14, 8);
+      } else if (idx === 6) {
+        fCtx.fillStyle = cfg.magicColor;
+        fCtx.beginPath();
+        fCtx.arc(50, 28, 8, 0, Math.PI * 2);
+        fCtx.fill();
+      }
+      fCtx.restore();
+      frames.push(fCanvas);
+    }
+    return frames;
+  }
+
+  function loadAllSprites() {
+    const banner = document.getElementById('status-banner');
+    let loadedCount = 0;
+    let fallbackCount = 0;
+
+    FIGHTERS_CONFIG.forEach((cfg) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          spriteSheets[cfg.id] = processSpriteSheet(img);
+          loadedCount++;
+        } catch (err) {
+          spriteSheets[cfg.id] = createFallbackFrames(cfg);
+          fallbackCount++;
+        }
+        updateLoadStatus();
+      };
+      img.onerror = () => {
+        spriteSheets[cfg.id] = createFallbackFrames(cfg);
+        fallbackCount++;
+        updateLoadStatus();
+      };
+      img.src = cfg.file;
+    });
+
+    function updateLoadStatus() {
+      const total = loadedCount + fallbackCount;
+      if (total < FIGHTERS_CONFIG.length) {
+        banner.textContent = `Загрузка спрайтов из assets/: ${total} / ${FIGHTERS_CONFIG.length}...`;
+      } else if (fallbackCount === 0) {
+        banner.textContent = `Все 6 спрайт-листов из assets/ успешно загружены и нарезаны!`;
+        renderRoster();
+      } else {
+        banner.textContent = `Загружено из assets/: ${loadedCount}, резервных: ${fallbackCount}`;
+        renderRoster();
+      }
+    }
+  }
+
+  // Отрисовка карточек выбора персонажа с портретом из 1-го кадра (Idle)
+  function renderRoster() {
+    const grid = document.getElementById('roster-grid');
+    grid.innerHTML = '';
+
+    FIGHTERS_CONFIG.forEach((cfg) => {
+      const card = document.createElement('div');
+      card.className = 'fighter-card' + (cfg.id === selectedFighterId ? ' selected' : '');
+      card.onclick = () => {
+        selectedFighterId = cfg.id;
+        renderRoster();
+      };
+
+      const pBox = document.createElement('div');
+      pBox.className = 'portrait-box';
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = 64;
+      pCanvas.height = 64;
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = false;
+
+      const frames = spriteSheets[cfg.id];
+      if (frames && frames[0]) {
+        const f = frames[0];
+        pCtx.drawImage(f, f.width * 0.1, f.height * 0.04, f.width * 0.8, f.height * 0.8, 0, 0, 64, 64);
+      }
+
+      pBox.appendChild(pCanvas);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'fighter-name';
+      nameEl.textContent = cfg.name;
+
+      const roleEl = document.createElement('div');
+      roleEl.className = 'fighter-role';
+      roleEl.textContent = cfg.role;
+
+      card.appendChild(pBox);
+      card.appendChild(nameEl);
+      card.appendChild(roleEl);
+      grid.appendChild(card);
+    });
+  }
+
+  // Состояние клавиш
+  const keys = {};
+  const justPressed = {};
+  window.addEventListener('keydown', (e) => {
+    if (!keys[e.code]) {
+      justPressed[e.code] = true;
+    }
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  // Сенсорные кнопки
+  document.querySelectorAll('.touch-btn').forEach((btn) => {
+    const code = btn.dataset.key;
+    if (!code) return;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (!keys[code]) justPressed[code] = true;
+      keys[code] = true;
+      btn.classList.add('pressed');
+    });
+    btn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      keys[code] = false;
+      btn.classList.remove('pressed');
+    });
+  });
+
+  // Игровая логика (массовая потасовка Free-For-All в таверне в духе LF2)
+  const ARENA = {
+    topY: 235,
+    bottomY: 422,
+    leftX: 40,
+    rightX: 760
+  };
+
+  let gameRunning = false;
+  let fighters = [];
+  let projectiles = [];
+  let pickups = [];
+  let particles = [];
+  let score = 0;
+  let koCount = 0;
+  let screenShake = 0;
+  let aleSpawnTimer = 300;
+  let lastTarget = null;
+
+  class Fighter {
+    constructor(cfg, isPlayer, x, y) {
+      this.cfg = cfg;
+      this.isPlayer = isPlayer;
+      this.x = x;
+      this.y = y; // координата глубины пола
+      this.z = 0; // высота прыжка
+      this.vz = 0;
+      this.dir = x < 400 ? 1 : -1;
+
+      this.hp = cfg.maxHp;
+      this.maxHp = cfg.maxHp;
+      this.mp = cfg.maxMp;
+      this.maxMp = cfg.maxMp;
+
+      this.state = 'idle'; // idle, walk, jump, punch, kick, block, magic, hurt, down
+      this.stateTimer = 0;
+      this.animTimer = Math.floor(Math.random() * 20);
+      this.comboStep = 0;
+      this.hitDealt = false;
+      this.aiCooldown = 15 + Math.floor(Math.random() * 25);
+      this.aiTarget = null;
+      this.aiRetargetTimer = 0;
+      this.aiStuckTimer = 0;
+      this.prevX = x;
+      this.prevY = y;
+    }
+
+    get isAlive() {
+      return this.hp > 0;
+    }
+
+    get isTargetable() {
+      return this.hp > 0 && this.state !== 'down';
+    }
+
+    takeDamage(dmg, knockbackX, attacker) {
+      if (this.state === 'down' || !this.isAlive) return;
+
+      if (attacker && attacker.isPlayer) {
+        lastTarget = this;
+      }
+
+      if (this.state === 'block' && Math.sign(knockbackX) !== this.dir) {
+        const blockedDmg = Math.max(1, Math.round(dmg * 0.2));
+        this.hp = Math.max(0, this.hp - blockedDmg);
+        this.x += knockbackX * 0.35;
+        spawnParticles(this.x, this.y - this.z - 45, '#66ccff', 6);
+        return;
+      }
+
+      this.hp = Math.max(0, this.hp - dmg);
+      this.x += knockbackX;
+
+      // Агрессия ИИ переключается на обидчика
+      if (!this.isPlayer && attacker && attacker.isAlive) {
+        this.aiTarget = attacker;
+        this.aiRetargetTimer = 110;
+      }
+
+      screenShake = 5;
+      spawnParticles(this.x, this.y - this.z - 45, '#ff3333', 10);
+
+      if (this.hp <= 0) {
+        this.state = 'down';
+        this.stateTimer = 9999;
+        this.vz = 4.5;
+        if (attacker && attacker.isPlayer) {
+          score += 150;
+          koCount++;
+        }
+      } else if (dmg >= 19 || this.z > 0) {
+        this.state = 'down';
+        this.stateTimer = 34;
+        this.vz = 4.0;
+      } else {
+        this.state = 'hurt';
+        this.stateTimer = 14;
+      }
+    }
+
+    update() {
+      this.animTimer++;
+
+      // Регенерация MP
+      if (this.isAlive && this.mp < this.maxMp && this.animTimer % 8 === 0) {
+        this.mp = Math.min(this.maxMp, this.mp + 1);
+      }
+
+      // Физика прыжка (ось Z)
+      if (this.z > 0 || this.vz !== 0) {
+        this.z += this.vz;
+        this.vz -= 0.45;
+        if (this.z <= 0) {
+          this.z = 0;
+          this.vz = 0;
+          if (this.state === 'jump') {
+            this.state = 'idle';
+          }
+        }
+      }
+
+      // Таймер активных состояний
+      if (this.stateTimer > 0) {
+        this.stateTimer--;
+        if (this.stateTimer === 0 && this.isAlive) {
+          this.state = this.z > 0 ? 'jump' : 'idle';
+          this.hitDealt = false;
+        }
+      }
+
+      if (!this.isAlive) {
+        this.clampPosition();
+        return;
+      }
+
+      if (this.isPlayer) {
+        this.handlePlayerInput();
+      } else {
+        this.handleAI();
+      }
+
+      // Проверка попадания ударов ближнего боя (окно попадания на кадрах 6..11)
+      if ((this.state === 'punch' || this.state === 'kick') && !this.hitDealt && this.stateTimer >= 6 && this.stateTimer <= 11) {
+        this.checkMeleeHit();
+      }
+
+      // Выпуск магического снаряда в середине кадра Magic
+      if (this.state === 'magic' && !this.hitDealt && this.stateTimer === 10) {
+        this.spawnMagicProjectile();
+        this.hitDealt = true;
+      }
+
+      this.clampPosition();
+    }
+
+    handlePlayerInput() {
+      const busy = ['punch', 'kick', 'magic', 'hurt', 'down'].includes(this.state);
+      if (busy) return;
+
+      // Блок
+      if (keys['KeyL'] || keys['KeyC']) {
+        this.state = 'block';
+        return;
+      } else if (this.state === 'block') {
+        this.state = 'idle';
+      }
+
+      // Спецприём (Магия)
+      if ((keys['KeyU'] || keys['KeyV']) && this.mp >= 35) {
+        this.mp -= 35;
+        this.state = 'magic';
+        this.stateTimer = 20;
+        this.hitDealt = false;
+        return;
+      }
+
+      // Атака: 1-й удар рукой (punch), 2-й удар ногой (kick)
+      if (justPressed['KeyJ'] || justPressed['KeyZ'] || keys['KeyJ'] || keys['KeyZ']) {
+        this.state = this.comboStep === 0 ? 'punch' : 'kick';
+        this.comboStep = (this.comboStep + 1) % 2;
+        this.stateTimer = 15;
+        this.hitDealt = false;
+        return;
+      }
+
+      // Прыжок
+      if ((keys['KeyK'] || keys['KeyX']) && this.z === 0) {
+        this.vz = 8.2;
+        this.state = 'jump';
+      }
+
+      // Перемещение по X и Y
+      let dx = 0;
+      let dy = 0;
+      if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+      if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+      if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        this.x += (dx / len) * this.cfg.speed;
+        this.y += (dy / len) * (this.cfg.speed * 0.72);
+        if (dx !== 0) this.dir = Math.sign(dx);
+        if (this.z === 0) this.state = 'walk';
+      } else if (this.z === 0) {
+        this.state = 'idle';
+      }
+    }
+
+    pickBestTarget() {
+      // Фильтруем только стоящих на ногах живых бойцов (игнорируем лежащих в нокауте)
+      let candidates = fighters.filter((f) => f !== this && f.isTargetable);
+      if (candidates.length === 0) {
+        candidates = fighters.filter((f) => f !== this && f.isAlive);
+      }
+      if (candidates.length === 0) return null;
+
+      // С вероятностью 45% бот целенаправленно выбирает игрока, чтобы потасовка всегда вовлекала игрока
+      const player = candidates.find((f) => f.isPlayer);
+      if (player && Math.random() < 0.45) {
+        return player;
+      }
+
+      // Иначе выбираем ближайшего боеспособного соперника
+      candidates.sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y));
+      return candidates[0];
+    }
+
+    handleAI() {
+      const busy = ['punch', 'kick', 'magic', 'hurt', 'down'].includes(this.state);
+      if (busy) return;
+
+      // Проверка, не застрял ли бот на месте
+      if (Math.hypot(this.x - this.prevX, this.y - this.prevY) < 0.2 && this.state === 'walk') {
+        this.aiStuckTimer++;
+      } else {
+        this.aiStuckTimer = 0;
+      }
+      this.prevX = this.x;
+      this.prevY = this.y;
+
+      // Перевыбор цели, если текущая упала в нокаут, погибла, истёк таймер или бот застрял
+      if (!this.aiTarget || !this.aiTarget.isTargetable || this.aiRetargetTimer <= 0 || this.aiStuckTimer > 25) {
+        this.aiTarget = this.pickBestTarget();
+        this.aiRetargetTimer = 65 + Math.floor(Math.random() * 65);
+        this.aiStuckTimer = 0;
+      } else {
+        this.aiRetargetTimer--;
+      }
+
+      const target = this.aiTarget;
+      if (!target) {
+        this.state = 'idle';
+        return;
+      }
+
+      if (this.aiCooldown > 0) {
+        this.aiCooldown--;
+      }
+
+      const dx = target.x - this.x;
+      const dy = target.y - this.y;
+      const distX = Math.abs(dx);
+      const distY = Math.abs(dy);
+
+      if (dx !== 0) this.dir = Math.sign(dx);
+
+      // Магическая атака издалека по одной линии Y
+      if (this.aiCooldown === 0 && distX > 130 && distX < 380 && distY < 28 && this.mp >= 35 && Math.random() < 0.045) {
+        this.mp -= 35;
+        this.state = 'magic';
+        this.stateTimer = 20;
+        this.hitDealt = false;
+        this.aiCooldown = 65;
+        return;
+      }
+
+      // Ближний бой: атакуем, когда цель в зоне удара
+      if (distX <= 64 && distY <= 24) {
+        if (this.aiCooldown === 0) {
+          this.state = this.comboStep === 0 ? 'punch' : 'kick';
+          this.comboStep = (this.comboStep + 1) % 2;
+          this.stateTimer = 15;
+          this.hitDealt = false;
+          this.aiCooldown = 26 + Math.floor(Math.random() * 20);
+        } else {
+          // Небольшое маневрирование вокруг цели между ударами вместо полного замирания
+          const strafeY = Math.sin(this.animTimer * 0.08) * (this.cfg.speed * 0.4);
+          this.y += strafeY;
+          this.state = 'walk';
+        }
+        return;
+      }
+
+      // Сближение с выбранной целью
+      const stopDist = 46;
+      const moveX = distX > stopDist ? Math.sign(dx) * (this.cfg.speed * 0.85) : 0;
+      const moveY = distY > 10 ? Math.sign(dy) * (this.cfg.speed * 0.7) : 0;
+      this.x += moveX;
+      this.y += moveY;
+      this.state = (moveX !== 0 || moveY !== 0) ? 'walk' : 'idle';
+    }
+
+    checkMeleeHit() {
+      const reach = this.state === 'kick' ? 76 : 68;
+      const dmg = this.state === 'kick' ? Math.round(this.cfg.power * 1.25) : this.cfg.power;
+
+      fighters.forEach((other) => {
+        if (other === this || !other.isTargetable) return;
+        const dx = other.x - this.x;
+        const dy = Math.abs(other.y - this.y);
+        const dz = Math.abs(other.z - this.z);
+
+        const inFront = this.dir > 0 ? (dx >= -14 && dx <= reach) : (dx <= 14 && dx >= -reach);
+
+        if (inFront && dy <= 28 && dz <= 40) {
+          other.takeDamage(dmg, this.dir * (this.state === 'kick' ? 18 : 11), this);
+          this.hitDealt = true;
+        }
+      });
+    }
+
+    spawnMagicProjectile() {
+      projectiles.push({
+        x: this.x + this.dir * 34,
+        y: this.y,
+        z: this.z + 36,
+        vx: this.dir * 6.5,
+        owner: this,
+        dmg: Math.round(this.cfg.power * 1.65),
+        color: this.cfg.magicColor,
+        type: this.cfg.magicType,
+        life: 90
+      });
+    }
+
+    clampPosition() {
+      this.x = Math.max(ARENA.leftX, Math.min(ARENA.rightX, this.x));
+      this.y = Math.max(ARENA.topY, Math.min(ARENA.bottomY, this.y));
+    }
+
+    draw(ctx) {
+      const frames = spriteSheets[this.cfg.id];
+      if (!frames) return;
+
+      let frameIdx = FRAME_INDEX.idle;
+      if (this.state === 'walk') {
+        frameIdx = Math.floor(this.animTimer / 8) % 2 === 0 ? FRAME_INDEX.walk : FRAME_INDEX.idle;
+      } else if (this.state === 'jump') {
+        frameIdx = FRAME_INDEX.jump;
+      } else if (this.state === 'punch') {
+        frameIdx = FRAME_INDEX.punch;
+      } else if (this.state === 'kick') {
+        frameIdx = FRAME_INDEX.kick;
+      } else if (this.state === 'block') {
+        frameIdx = FRAME_INDEX.block;
+      } else if (this.state === 'magic') {
+        frameIdx = FRAME_INDEX.magic;
+      } else if (this.state === 'hurt') {
+        frameIdx = FRAME_INDEX.hurt;
+      } else if (this.state === 'down') {
+        frameIdx = FRAME_INDEX.down;
+      }
+
+      const sprite = frames[frameIdx] || frames[0];
+
+      // Тень на полу таверны
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y, 24, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Отрисовка спрайта с учетом направления взгляда и высоты прыжка
+      const drawW = 86;
+      const drawH = 86;
+      const drawY = this.y - this.z - drawH + 8;
+
+      ctx.save();
+      ctx.translate(this.x, drawY + drawH / 2);
+      if (this.dir < 0) {
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      // Плашка имени и мини-полоска HP над каждым живым бойцом в таверне
+      if (this.isAlive) {
+        const tagY = drawY - 12;
+        ctx.font = 'bold 11px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(this.cfg.name, this.x + 1, tagY + 1);
+        ctx.fillStyle = this.isPlayer ? '#ffcc33' : '#f4e8d1';
+        ctx.fillText(this.cfg.name, this.x, tagY);
+
+        // Мини-полоска HP над головой
+        const barW = 36;
+        ctx.fillStyle = '#2b0909';
+        ctx.fillRect(this.x - barW / 2, tagY + 3, barW, 3);
+        ctx.fillStyle = this.isPlayer ? '#4ade80' : '#e63946';
+        ctx.fillRect(this.x - barW / 2, tagY + 3, Math.max(0, (this.hp / this.maxHp) * barW), 3);
+      }
+    }
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 0.8) * 6,
+        color,
+        life: 16 + Math.random() * 10
+      });
+    }
+  }
+
+  function startGame() {
+    document.getElementById('select-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+
+    fighters = [];
+    projectiles = [];
+    pickups = [];
+    particles = [];
+    score = 0;
+    koCount = 0;
+    lastTarget = null;
+    aleSpawnTimer = 260;
+
+    // Расставляем ВСЕХ 6 персонажей в таверне (игрок + 5 соперников, дерущихся каждый сам за себя)
+    const spawnSpots = [
+      { x: 140, y: 295 },
+      { x: 660, y: 295 },
+      { x: 250, y: 385 },
+      { x: 550, y: 385 },
+      { x: 400, y: 270 },
+      { x: 400, y: 405 }
+    ];
+
+    const playerCfg = FIGHTERS_CONFIG.find((c) => c.id === selectedFighterId) || FIGHTERS_CONFIG[0];
+    const othersCfg = FIGHTERS_CONFIG.filter((c) => c.id !== selectedFighterId);
+
+    fighters.push(new Fighter(playerCfg, true, spawnSpots[0].x, spawnSpots[0].y));
+    othersCfg.forEach((cfg, idx) => {
+      const spot = spawnSpots[idx + 1];
+      fighters.push(new Fighter(cfg, false, spot.x, spot.y));
+    });
+
+    // Сразу ставим две кружки с элем на пол таверны
+    for (let i = 0; i < 2; i++) {
+      pickups.push({
+        x: 240 + i * 320,
+        y: 335,
+        type: 'ale'
+      });
+    }
+
+    gameRunning = true;
+  }
+
+  // Отрисовка интерьера таверны «Козлятник» в ретро-стиле
+  function drawTavernBackground() {
+    ctx.fillStyle = '#3b2110';
+    ctx.fillRect(0, 0, canvas.width, ARENA.topY);
+
+    ctx.fillStyle = '#291509';
+    for (let y = 24; y < ARENA.topY; y += 34) {
+      ctx.fillRect(0, y, canvas.width, 5);
+    }
+    ctx.fillRect(110, 0, 22, ARENA.topY);
+    ctx.fillRect(668, 0, 22, ARENA.topY);
+
+    [185, 535].forEach((wx) => {
+      ctx.fillStyle = '#182238';
+      ctx.fillRect(wx, 75, 80, 72);
+      ctx.strokeStyle = '#6b3e1e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(wx, 75, 80, 72);
+      ctx.beginPath();
+      ctx.moveTo(wx + 40, 75);
+      ctx.lineTo(wx + 40, 147);
+      ctx.moveTo(wx, 111);
+      ctx.lineTo(wx + 80, 111);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#522e16';
+    ctx.fillRect(310, 145, 180, 88);
+    ctx.fillStyle = '#754321';
+    ctx.fillRect(302, 138, 196, 12);
+
+    // Белорусский вышитый рушник на стойке
+    ctx.fillStyle = '#f4efe6';
+    ctx.fillRect(382, 150, 36, 56);
+    ctx.fillStyle = '#d92525';
+    ctx.fillRect(396, 156, 8, 42);
+    ctx.fillRect(388, 172, 24, 8);
+
+    ctx.fillStyle = '#593319';
+    ctx.fillRect(0, ARENA.topY, canvas.width, canvas.height - ARENA.topY);
+
+    ctx.fillStyle = '#422410';
+    for (let y = ARENA.topY; y < canvas.height; y += 26) {
+      ctx.fillRect(0, y, canvas.width, 3);
+    }
+  }
+
+  // Верхняя панель интерфейса HP/MP в стиле Little Fighter 2
+  function drawLF2Hud() {
+    ctx.fillStyle = 'rgba(15, 8, 4, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, 54);
+    ctx.fillStyle = '#6b3e1e';
+    ctx.fillRect(0, 52, canvas.width, 2);
+
+    const player = fighters.find((f) => f.isPlayer);
+    if (player) {
+      drawStatusSlot(player, 14, 7, true);
+    }
+
+    const aliveCount = fighters.filter((f) => f.isAlive).length;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffcc33';
+    ctx.font = 'bold 13px Courier New';
+    ctx.fillText(`В СТРОЮ: ${aliveCount} / ${fighters.length}`, canvas.width / 2, 21);
+    ctx.fillStyle = '#f4e8d1';
+    ctx.font = '12px Courier New';
+    ctx.fillText(`НОКАУТОВ: ${koCount} • ОЧКИ: ${score}`, canvas.width / 2, 39);
+
+    const enemy = (lastTarget && lastTarget.isAlive)
+      ? lastTarget
+      : fighters.find((f) => !f.isPlayer && f.isAlive);
+
+    if (enemy) {
+      drawStatusSlot(enemy, canvas.width - 254, 7, false);
+    }
+  }
+
+  function drawStatusSlot(fighter, x, y, isLeft) {
+    ctx.fillStyle = '#241309';
+    ctx.fillRect(x, y, 40, 40);
+    ctx.strokeStyle = isLeft ? '#ffcc33' : '#d93829';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, 40, 40);
+
+    const frames = spriteSheets[fighter.cfg.id];
+    if (frames && frames[0]) {
+      const f = frames[0];
+      ctx.drawImage(f, f.width * 0.1, f.height * 0.04, f.width * 0.8, f.height * 0.8, x + 2, y + 2, 36, 36);
+    }
+
+    const barX = x + 48;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px Courier New';
+    ctx.fillText(fighter.cfg.name, barX, y + 11);
+
+    ctx.fillStyle = '#3b0d0d';
+    ctx.fillRect(barX, y + 15, 180, 10);
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(barX, y + 15, Math.max(0, (fighter.hp / fighter.maxHp) * 180), 10);
+
+    ctx.fillStyle = '#0d213b';
+    ctx.fillRect(barX, y + 28, 180, 8);
+    ctx.fillStyle = '#3a86ff';
+    ctx.fillRect(barX, y + 28, Math.max(0, (fighter.mp / fighter.maxMp) * 180), 8);
+  }
+
+  function gameLoop() {
+    if (gameRunning) {
+      fighters.forEach((f) => f.update());
+
+      // Обновление магических снарядов
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx;
+        p.life--;
+
+        let hit = false;
+        fighters.forEach((target) => {
+          if (hit || target === p.owner || !target.isTargetable) return;
+          if (Math.abs(target.x - p.x) < 32 && Math.abs(target.y - p.y) < 26 && Math.abs(target.z + 35 - p.z) < 40) {
+            target.takeDamage(p.dmg, Math.sign(p.vx) * 20, p.owner);
+            hit = true;
+          }
+        });
+
+        if (hit || p.life <= 0 || p.x < 0 || p.x > canvas.width) {
+          spawnParticles(p.x, p.y - p.z, p.color, 8);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Периодический спавн кружек с элем в таверне
+      if (pickups.length < 3) {
+        aleSpawnTimer--;
+        if (aleSpawnTimer <= 0) {
+          pickups.push({
+            x: 120 + Math.random() * 560,
+            y: ARENA.topY + 30 + Math.random() * 145,
+            type: 'ale'
+          });
+          aleSpawnTimer = 360;
+        }
+      }
+
+      // Подбор кружек с элем любым живым бойцом
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const item = pickups[i];
+        const picker = fighters.find((f) => f.isAlive && Math.abs(f.x - item.x) < 34 && Math.abs(f.y - item.y) < 22);
+        if (picker) {
+          picker.hp = Math.min(picker.maxHp, picker.hp + 35);
+          picker.mp = Math.min(picker.maxMp, picker.mp + 40);
+          if (picker.isPlayer) score += 50;
+          spawnParticles(item.x, item.y - 16, '#ffcc33', 10);
+          pickups.splice(i, 1);
+        }
+      }
+
+      // Частицы
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      // Проверка исхода потасовки «все против всех»
+      const player = fighters.find((f) => f.isPlayer);
+      const aliveEnemies = fighters.filter((f) => !f.isPlayer && f.isAlive);
+
+      if (!player || !player.isAlive) {
+        gameRunning = false;
+        const winner = aliveEnemies[0];
+        document.getElementById('gameover-title').textContent = 'НОКАУТ В ТАВЕРНЕ!';
+        document.getElementById('gameover-stats').textContent =
+          `${winner ? `Победитель потасовки: ${winner.cfg.name} • ` : ''}Ваши нокауты: ${koCount} • Очки: ${score}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      } else if (aliveEnemies.length === 0) {
+        gameRunning = false;
+        score += 300;
+        document.getElementById('gameover-title').textContent = 'ЧЕМПИОН ТАВЕРНЫ!';
+        document.getElementById('gameover-stats').textContent =
+          `${player.cfg.name} остался последним на ногах! Нокаутов: ${koCount} • Очки: ${score}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      }
+    }
+
+    // Отрисовка сцены
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      screenShake--;
+    }
+
+    drawTavernBackground();
+
+    // Подбираемые кружки с элем
+    pickups.forEach((item) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(item.x, item.y, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#b5651d';
+      ctx.fillRect(item.x - 8, item.y - 18, 16, 16);
+      ctx.fillStyle = '#fff8e7';
+      ctx.fillRect(item.x - 9, item.y - 22, 18, 5);
+    });
+
+    // Сортировка бойцов по глубине Y (Z-order)
+    const sortedFighters = [...fighters].sort((a, b) => a.y - b.y);
+    sortedFighters.forEach((f) => f.draw(ctx));
+
+    // Магические снаряды
+    projectiles.forEach((p) => {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - p.z, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - p.z, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Искры ударов
+    particles.forEach((pt) => {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+    });
+
+    ctx.restore();
+
+    if (gameRunning) {
+      drawLF2Hud();
+    }
+
+    // Сбрасываем однократные нажатия в конце кадра
+    for (const k in justPressed) {
+      delete justPressed[k];
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  document.getElementById('start-btn').onclick = startGame;
+  document.getElementById('restart-btn').onclick = () => {
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('select-screen').classList.remove('hidden');
+    renderRoster();
+  };
+  document.getElementById('reload-assets-btn').onclick = loadAllSprites;
+
+  // Инициализация
+  renderRoster();
+  loadAllSprites();
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
+
+
