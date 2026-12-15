@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Little Goats: Tavern Brawl</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #120b07;
+    color: #f4e8d1;
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Адаптивный контейнер игры: вписывается в экран без обрезки по высоте и ширине */
+  #game-wrapper {
+    position: relative;
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: min(100dvh, calc(100vw * 9 / 16));
+    max-width: 1120px;
+    max-height: 630px;
+    background: #1e120a;
+    border: 3px solid #6b3e1e;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Полноэкранные экраны меню (не обрезаются в портретной ориентации) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 10, 5, 0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)) 14px;
+    z-index: 30;
+    text-align: center;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #loader-screen {
+    z-index: 40;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  h1 {
+    font-size: clamp(20px, 4.2vw, 38px);
+    color: #ffcc33;
+    text-shadow: 3px 3px 0 #7a1c1c, -1px -1px 0 #000;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+    line-height: 1.15;
+  }
+
+  .subtitle {
+    font-size: clamp(12px, 1.8vw, 15px);
+    color: #d9bfa3;
+    margin-bottom: 12px;
+  }
+
+  /* Прогресс-бар лоадера */
+  .loader-box {
+    width: 100%;
+    max-width: 440px;
+    background: #241309;
+    border: 2px solid #7d4925;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 18px;
+    background: #120904;
+    border: 2px solid #593318;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #b8291d 0%, #ffaa00 100%);
+    transition: width 0.15s ease-out;
+  }
+
+  #loader-detail {
+    font-size: 12px;
+    color: #e5b887;
+    min-height: 16px;
+  }
+
+  /* Сетка выбора бойцов: 2 колонки на узких вертикальных экранах, 3 на широких */
+  #roster-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 720px;
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 540px) and (orientation: portrait) {
+    #roster-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+  }
+
+  .fighter-card {
+    background: #2b190e;
+    border: 2px solid #7d4925;
+    border-radius: 6px;
+    padding: 8px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+
+  .fighter-card:hover,
+  .fighter-card.selected {
+    border-color: #ffcc33;
+    background: #3f2414;
+    transform: translateY(-2px);
+    box-shadow: 0 0 12px rgba(255, 204, 51, 0.45);
+  }
+
+  .portrait-box {
+    width: 60px;
+    height: 60px;
+    background: #170d07;
+    border: 2px solid #593318;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .portrait-box canvas {
+    width: 60px;
+    height: 60px;
+  }
+
+  .fighter-name {
+    font-weight: bold;
+    font-size: clamp(13px, 1.8vw, 16px);
+    color: #fff;
+  }
+
+  .fighter-role {
+    font-size: clamp(10px, 1.3vw, 12px);
+    color: #e5b887;
+    margin-top: 2px;
+  }
+
+  .controls-hint {
+    font-size: clamp(11px, 1.4vw, 13px);
+    color: #cbb094;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 8px 12px;
+    border-radius: 4px;
+    border: 1px solid #57331a;
+    margin-bottom: 12px;
+    max-width: 720px;
+    width: 100%;
+    line-height: 1.45;
+  }
+
+  .menu-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #d93829 0%, #8f1d14 100%);
+    color: #fff;
+    border: 2px solid #ffcc33;
+    padding: 11px 28px;
+    font-family: inherit;
+    font-size: clamp(15px, 2vw, 20px);
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    text-transform: uppercase;
+    box-shadow: 0 4px 0 #4a0d08;
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(0.6);
+  }
+
+  .btn-primary:not(:disabled):active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #4a0d08;
+  }
+
+  .btn-secondary {
+    background: #3a2313;
+    color: #f4e8d1;
+    border: 2px solid #8c552b;
+    padding: 8px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+
+  /* Верхние быстрые кнопки-переключатели (музыка, звук и экранный геймпад) */
+  #hud-quick-controls {
+    position: absolute;
+    top: 58px;
+    right: 8px;
+    z-index: 15;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .hud-mini-btn {
+    background: rgba(26, 15, 8, 0.8);
+    color: #ffdf99;
+    border: 1px solid rgba(138, 82, 41, 0.85);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0.85;
+  }
+
+  .hud-mini-btn:hover {
+    opacity: 1;
+    border-color: #ffcc33;
+  }
+
+  /* Наложенное сенсорное управление поверх нижних углов арены */
+  #mobile-controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    pointer-events: none;
+  }
+
+  @media (pointer: coarse), (hover: none) {
+    #mobile-controls {
+      display: flex;
+    }
+  }
+
+  #mobile-controls.force-show {
+    display: flex !important;
+  }
+
+  #mobile-controls.force-hide {
+    display: none !important;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, clamp(42px, 6.2vw, 54px));
+    grid-template-rows: repeat(2, clamp(42px, 6.2vw, 54px));
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .action-pad {
+    display: grid;
+    grid-template-columns: repeat(2, clamp(54px, 8vw, 70px));
+    grid-template-rows: repeat(2, clamp(42px, 6.2vw, 54px));
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .touch-btn {
+    background: rgba(42, 24, 12, 0.58);
+    border: 2px solid rgba(255, 204, 51, 0.55);
+    color: #fff3d1;
+    text-shadow: 1px 1px 0 #000;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: clamp(12px, 1.6vw, 14px);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .touch-btn:active,
+  .touch-btn.pressed {
+    background: rgba(185, 45, 28, 0.82);
+    border-color: #ffcc33;
+    transform: scale(0.95);
+  }
+
+  #status-banner {
+    font-size: 12px;
+    color: #ffcc33;
+    margin-bottom: 10px;
+  }
+
+  /* Компактная адаптация меню под низкие альбомные экраны телефонов */
+  @media (max-height: 460px) and (orientation: landscape) {
+    .overlay {
+      padding-top: 8px;
+      padding-bottom: 10px;
+    }
+    h1 {
+      font-size: 20px;
+      margin-bottom: 2px;
+    }
+    .subtitle {
+      font-size: 11px;
+      margin-bottom: 6px;
+    }
+    #status-banner {
+      margin-bottom: 6px;
+      font-size: 11px;
+    }
+    #roster-grid {
+      grid-template-columns: repeat(6, 1fr);
+      max-width: 860px;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .fighter-card {
+      padding: 5px 4px;
+    }
+    .portrait-box {
+      width: 44px;
+      height: 44px;
+      margin-bottom: 3px;
+    }
+    .portrait-box canvas {
+      width: 44px;
+      height: 44px;
+    }
+    .fighter-name {
+      font-size: 12px;
+    }
+    .fighter-role {
+      font-size: 9px;
+    }
+    .controls-hint {
+      padding: 5px 10px;
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+    .btn-primary {
+      padding: 7px 22px;
+      font-size: 14px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="800" height="450"></canvas>
+  <div id="hud-quick-controls">
+    <button id="toggle-music-btn" class="hud-mini-btn" title="Включить или выключить фоновую музыку">МУЗЫКА: ВКЛ</button>
+    <button id="toggle-sound-btn" class="hud-mini-btn" title="Включить или выключить 8-битные звуки">ЗВУК: ВКЛ</button>
+    <button id="toggle-pad-btn" class="hud-mini-btn" title="Показать или скрыть сенсорные кнопки">КНОПКИ</button>
+  </div>
+</div>
+<!-- Сцена 1: Стартовый лоадер ассетов с разблокировкой звука по клику -->
+<div id="loader-screen" class="overlay">
+  <h1>LITTLE GOATS: TAVERN BRAWL</h1>
+  <div class="subtitle">Таверна «Козлятник» • Подготовка к потасовке</div>
+  <div class="loader-box">
+    <div class="progress-track">
+      <div id="loader-progress" class="progress-fill"></div>
+    </div>
+    <div id="loader-detail">Инициализация загрузки ассетов...</div>
+  </div>
+  <div class="menu-actions">
+    <button id="enter-game-btn" class="btn-primary" disabled>ЗАГРУЗКА...</button>
+    <button id="retry-load-btn" class="btn-secondary hidden">Повторить загрузку</button>
+  </div>
+</div>
+<!-- Сцена 2: Полноэкранный экран выбора бойца -->
+<div id="select-screen" class="overlay hidden">
+  <h1>LITTLE GOATS: TAVERN BRAWL</h1>
+  <div class="subtitle">Массовая потасовка в таверне «Козлятник» — все против всех!</div>
+  <div id="status-banner">Выбери своего козлика-бойца</div>
+  <div id="roster-grid"></div>
+  <div class="controls-hint">
+    <b>Управление:</b> Стрелки / WASD — движение &nbsp;|&nbsp; <b>J / Z</b> — Удар &nbsp;|&nbsp;
+    <b>K / X</b> — Прыжок &nbsp;|&nbsp; <b>L / C</b> — Блок &nbsp;|&nbsp; <b>U / V</b> — Спецприём (Магия, 35 MP)
+  </div>
+  <div class="menu-actions">
+    <button id="start-btn" class="btn-primary">В ПОТАСОВКУ!</button>
+    <button id="menu-music-btn" class="btn-secondary">МУЗЫКА: ВКЛ</button>
+  </div>
+</div>
+<!-- Сцена 3: Полноэкранный экран окончания раунда -->
+<div id="gameover-screen" class="overlay hidden">
+  <h1 id="gameover-title">ПОБЕДА В ТАВЕРНЕ!</h1>
+  <div id="gameover-stats" class="subtitle"></div>
+  <button id="restart-btn" class="btn-primary">ЕЩЁ ПОТАСОВКУ</button>
+</div>
+<!-- Наложенная сенсорная панель управления для мобильных/планшетов -->
+<div id="mobile-controls">
+  <div class="dpad">
+    <div></div>
+    <button class="touch-btn" data-key="ArrowUp">▲</button>
+    <div></div>
+    <button class="touch-btn" data-key="ArrowLeft">◀</button>
+    <button class="touch-btn" data-key="ArrowDown">▼</button>
+    <button class="touch-btn" data-key="ArrowRight">▶</button>
+  </div>
+  <div class="action-pad">
+    <button class="touch-btn" data-key="KeyJ">УДАР</button>
+    <button class="touch-btn" data-key="KeyK">ПРЫЖ</button>
+    <button class="touch-btn" data-key="KeyL">БЛОК</button>
+    <button class="touch-btn" data-key="KeyU">МАГИЯ</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // =========================================================================
+  // 1. МОДУЛЬ 8-БИТНОГО ЗВУКА (NES / DENDY SFX SYNTHESIZER)
+  // =========================================================================
+  const SoundEngine = (() => {
+    let audioCtx = null;
+    let soundEnabled = true;
+    const buffers = {};
+    const lastPlayed = {};
+
+    function init() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+        bakeAllBuffers();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function createBuffer(durationSec, sampleFn) {
+      const sampleRate = audioCtx.sampleRate;
+      const length = Math.floor(sampleRate * durationSec);
+      const buffer = audioCtx.createBuffer(1, length, sampleRate);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const t = i / sampleRate;
+        const progress = i / length;
+        channel[i] = sampleFn(t, progress, i);
+      }
+      return buffer;
+    }
+
+    const square = (phase) => ((phase % 1) < 0.5 ? 1 : -1);
+    const pulse25 = (phase) => ((phase % 1) < 0.25 ? 1 : -1);
+    const triangle = (phase) => 1 - 4 * Math.abs(Math.round(phase - 0.25) - (phase - 0.25));
+    const noise = (i) => ((Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1) * 2 - 1;
+
+    function bakeAllBuffers() {
+      buffers.swing = createBuffer(0.09, (t, p, i) => {
+        const freq = 340 - p * 230;
+        const env = (1 - p) * (1 - p);
+        return (pulse25(t * freq) * 0.45 + noise(i) * 0.35) * env * 0.28;
+      });
+
+      buffers.hit = createBuffer(0.14, (t, p, i) => {
+        const freq = 150 * Math.pow(0.25, p);
+        const env = Math.pow(1 - p, 1.5);
+        const punchWave = triangle(t * freq) * 0.65;
+        const crunchNoise = noise(Math.floor(i / 3)) * 0.55;
+        return (punchWave + crunchNoise) * env * 0.42;
+      });
+
+      buffers.block = createBuffer(0.11, (t, p) => {
+        const freq = p < 0.35 ? 620 : 880;
+        const env = Math.pow(1 - p, 1.8);
+        return square(t * freq) * env * 0.26;
+      });
+
+      buffers.jump = createBuffer(0.16, (t, p) => {
+        const freq = 190 + Math.pow(p, 0.8) * 340;
+        const env = (1 - p * 0.7);
+        return square(t * freq) * env * 0.24;
+      });
+
+      buffers.magic = createBuffer(0.28, (t, p, i) => {
+        const arp = Math.sin(t * 95) * 140;
+        const freq = 420 + p * 380 + arp;
+        const env = Math.sin(Math.min(1, p * 6) * Math.PI * 0.5) * (1 - p);
+        return (pulse25(t * freq) * 0.6 + noise(Math.floor(i / 4)) * 0.25) * env * 0.32;
+      });
+
+      buffers.magicHit = createBuffer(0.22, (t, p, i) => {
+        const freq = 120 * Math.pow(0.2, p);
+        const env = Math.pow(1 - p, 1.3);
+        return (noise(Math.floor(i / 5)) * 0.7 + square(t * freq) * 0.4) * env * 0.38;
+      });
+
+      buffers.pickup = createBuffer(0.22, (t, p) => {
+        const freq = p < 0.42 ? 523.25 : 783.99;
+        const env = 1 - Math.max(0, (p - 0.7) / 0.3);
+        return pulse25(t * freq) * env * 0.28;
+      });
+
+      buffers.ko = createBuffer(0.36, (t, p, i) => {
+        const freq = 130 * Math.pow(0.22, p);
+        const env = Math.pow(1 - p, 1.2);
+        return (triangle(t * freq) * 0.6 + noise(Math.floor(i / 6)) * 0.45) * env * 0.4;
+      });
+
+      buffers.victory = createBuffer(0.65, (t, p) => {
+        let freq = 523.25;
+        if (p >= 0.18 && p < 0.36) freq = 659.25;
+        else if (p >= 0.36 && p < 0.54) freq = 783.99;
+        else if (p >= 0.54) freq = 1046.50;
+        const env = p > 0.8 ? (1 - p) / 0.2 : 1;
+        return pulse25(t * freq) * env * 0.28;
+      });
+    }
+
+    function play(name, volumeScale = 1.0) {
+      if (!soundEnabled || !audioCtx || !buffers[name]) return;
+
+      const now = performance.now();
+      if (lastPlayed[name] && now - lastPlayed[name] < 45) return;
+      lastPlayed[name] = now;
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffers[name];
+
+      const gain = audioCtx.createGain();
+      gain.gain.value = Math.max(0.05, Math.min(1.0, volumeScale));
+
+      source.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start(0);
+    }
+
+    function toggle() {
+      init();
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) play('block', 0.8);
+      return soundEnabled;
+    }
+
+    return {
+      init,
+      play,
+      toggle,
+      isEnabled: () => soundEnabled
+    };
+  })();
+
+  // =========================================================================
+  // 2. МОДУЛЬ ФОНОВОЙ МУЗЫКИ (menu.ogg и случайная тема fight-*.ogg)
+  // По best practice в геймдизайне громкость BGM установлена на ~28%,
+  // чтобы музыка создавала атмосферу, но не заглушала удары и спецприёмы SFX.
+  // =========================================================================
+  const MusicPlayer = (() => {
+    const MENU_TRACK_SRC = './assets/audio/menu.ogg';
+    const FIGHT_TRACK_SRCS = [
+      { id: 'hardrock', label: 'Hard Rock', src: './assets/audio/fight-hardrock.ogg' },
+      { id: 'spanish', label: 'Spanish', src: './assets/audio/fight-spanish.ogg' },
+      { id: 'fingerstyle', label: 'Fingerstyle', src: './assets/audio/fight-fingerstyle.ogg' }
+    ];
+
+    const BASE_VOLUME = 0.28; // Громкость музыки ниже звуковых эффектов (best practice)
+    let musicEnabled = true;
+    let menuAudio = null;
+    let fightAudios = [];
+    let currentTrack = null;
+    let currentMode = 'none'; // 'menu' | 'fight'
+    let lastFightIndex = -1;
+    let currentFightLabel = '';
+
+    function createAudioElement(src) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.loop = true;
+      audio.volume = BASE_VOLUME;
+      audio.src = src;
+      return audio;
+    }
+
+    function preloadAll(onAssetStep) {
+      const tracksToLoad = [
+        { type: 'menu', src: MENU_TRACK_SRC },
+        ...FIGHT_TRACK_SRCS.map((t) => ({ type: 'fight', meta: t, src: t.src }))
+      ];
+
+      fightAudios = [];
+
+      tracksToLoad.forEach((item) => {
+        const audio = createAudioElement(item.src);
+        let settled = false;
+
+        const finishStep = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(fallbackTimer);
+          onAssetStep(ok, item.src);
+        };
+
+        // Событие canplaythrough или loadeddata означает, что аудиотрек готов
+        audio.addEventListener('canplaythrough', () => finishStep(true), { once: true });
+        audio.addEventListener('loadeddata', () => finishStep(true), { once: true });
+        audio.addEventListener('error', () => finishStep(false), { once: true });
+
+        // Страховочный таймаут (4 сек), чтобы медленный мобильный интернет не блокировал кнопку "Играть"
+        const fallbackTimer = setTimeout(() => finishStep(true), 4000);
+
+        if (item.type === 'menu') {
+          menuAudio = audio;
+        } else {
+          fightAudios.push({ meta: item.meta, audio });
+        }
+
+        audio.load();
+      });
+    }
+
+    function stopCurrent() {
+      if (currentTrack) {
+        currentTrack.pause();
+        try {
+          currentTrack.currentTime = 0;
+        } catch (e) {}
+      }
+    }
+
+    function playMenu() {
+      currentMode = 'menu';
+      currentFightLabel = '';
+      stopCurrent();
+      currentTrack = menuAudio;
+      if (musicEnabled && currentTrack) {
+        currentTrack.volume = BASE_VOLUME;
+        currentTrack.play().catch(() => {});
+      }
+    }
+
+    function playRandomFight() {
+      currentMode = 'fight';
+      stopCurrent();
+
+      if (fightAudios.length === 0) return;
+
+      // Выбираем случайную тему боя (стараясь не повторять дважды подряд один и тот же трек)
+      let idx = Math.floor(Math.random() * fightAudios.length);
+      if (fightAudios.length > 1 && idx === lastFightIndex) {
+        idx = (idx + 1) % fightAudios.length;
+      }
+      lastFightIndex = idx;
+
+      const chosen = fightAudios[idx];
+      currentTrack = chosen.audio;
+      currentFightLabel = chosen.meta.label;
+
+      if (musicEnabled && currentTrack) {
+        currentTrack.volume = BASE_VOLUME;
+        currentTrack.play().catch(() => {});
+      }
+    }
+
+    function toggle() {
+      musicEnabled = !musicEnabled;
+      if (!musicEnabled) {
+        if (currentTrack) currentTrack.pause();
+      } else {
+        if (currentMode === 'menu') {
+          playMenu();
+        } else if (currentMode === 'fight') {
+          if (currentTrack) {
+            currentTrack.volume = BASE_VOLUME;
+            currentTrack.play().catch(() => {});
+          } else {
+            playRandomFight();
+          }
+        }
+      }
+      return musicEnabled;
+    }
+
+    return {
+      getTotalTrackCount: () => 1 + FIGHT_TRACK_SRCS.length,
+      preloadAll,
+      playMenu,
+      playRandomFight,
+      toggle,
+      isEnabled: () => musicEnabled,
+      getCurrentFightLabel: () => currentFightLabel
+    };
+  })();
+
+  // Конфигурация 6 персонажей и точные пути к файлам в папке assets/
+  const FIGHTERS_CONFIG = [
+    {
+      id: 'bogdan',
+      name: 'Багдан',
+      file: './assets/Bogdan.jpg',
+      role: 'Трактирщик • Танк',
+      maxHp: 140,
+      maxMp: 100,
+      speed: 2.35,
+      power: 16,
+      magicColor: '#ff7722',
+      magicType: 'mug',
+      accent: '#d93829'
+    },
+    {
+      id: 'anton',
+      name: 'Антон',
+      file: './assets/Anton.jpg',
+      role: 'Воин • Ближний бой',
+      maxHp: 120,
+      maxMp: 100,
+      speed: 2.8,
+      power: 15,
+      magicColor: '#ff3333',
+      magicType: 'wave',
+      accent: '#e63946'
+    },
+    {
+      id: 'pavel',
+      name: 'Паша',
+      file: './assets/Pavel.jpg',
+      role: 'Бард • Бандура',
+      maxHp: 110,
+      maxMp: 130,
+      speed: 2.9,
+      power: 13,
+      magicColor: '#ffaa00',
+      magicType: 'note',
+      accent: '#f4a261'
+    },
+    {
+      id: 'vladimir',
+      name: 'Уладзімір',
+      file: './assets/Vladimir.jpg',
+      role: 'Книжник • Маг',
+      maxHp: 105,
+      maxMp: 150,
+      speed: 2.65,
+      power: 12,
+      magicColor: '#33ccff',
+      magicType: 'orb',
+      accent: '#4cc9f0'
+    },
+    {
+      id: 'andrew',
+      name: 'Андрэй',
+      file: './assets/Andrew.jpg',
+      role: 'Следопыт • Ловкач',
+      maxHp: 115,
+      maxMp: 115,
+      speed: 3.25,
+      power: 14,
+      magicColor: '#ff4d6d',
+      magicType: 'dart',
+      accent: '#8d99ae'
+    },
+    {
+      id: 'alice',
+      name: 'Аліса',
+      file: './assets/Alice.jpg',
+      role: 'Чаровница • Вышивка',
+      maxHp: 110,
+      maxMp: 145,
+      speed: 3.0,
+      power: 13,
+      magicColor: '#ff55aa',
+      magicType: 'ornament',
+      accent: '#ff758f'
+    }
+  ];
+
+  const ENV_FILES = {
+    wall: './assets/wall.jpg',
+    floor: './assets/floor.jpg'
+  };
+
+  const envAssets = {
+    wallCanvas: null,
+    floorTile: null,
+    floorPattern: null
+  };
+
+  const FRAME_INDEX = {
+    idle: 0,
+    walk: 1,
+    jump: 2,
+    punch: 3,
+    kick: 4,
+    block: 5,
+    magic: 6,
+    hurt: 7,
+    down: 8
+  };
+
+  const spriteSheets = {};
+  let selectedFighterId = 'bogdan';
+
+  function processWallAsset(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tCtx = tempCanvas.getContext('2d');
+    tCtx.drawImage(img, 0, 0);
+
+    const data = tCtx.getImageData(0, 0, w, h).data;
+    let minY = 0;
+    let maxY = h - 1;
+    let minX = 0;
+    let maxX = w - 1;
+
+    const isRowWhite = (y) => {
+      let nonWhite = 0;
+      const step = Math.max(1, Math.floor(w / 80));
+      let samples = 0;
+      for (let x = 0; x < w; x += step) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        samples++;
+        if (r < 235 || g < 235 || b < 235) {
+          nonWhite++;
+        }
+      }
+      return nonWhite / samples < 0.08;
+    };
+
+    const isColWhite = (x) => {
+      let nonWhite = 0;
+      const step = Math.max(1, Math.floor(h / 60));
+      let samples = 0;
+      for (let y = minY; y <= maxY; y += step) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        samples++;
+        if (r < 235 || g < 235 || b < 235) {
+          nonWhite++;
+        }
+      }
+      return nonWhite / samples < 0.08;
+    };
+
+    while (minY < h - 1 && isRowWhite(minY)) minY++;
+    while (maxY > minY && isRowWhite(maxY)) maxY--;
+    while (minX < w - 1 && isColWhite(minX)) minX++;
+    while (maxX > minX && isColWhite(maxX)) maxX--;
+
+    const cropX = Math.min(w - 2, minX + 2);
+    const cropY = Math.min(h - 2, minY + 2);
+    const cropW = Math.max(16, maxX - minX - 3);
+    const cropH = Math.max(16, maxY - minY - 3);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = cropW;
+    outCanvas.height = cropH;
+    const oCtx = outCanvas.getContext('2d');
+    oCtx.imageSmoothingEnabled = false;
+    oCtx.drawImage(tempCanvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+    return outCanvas;
+  }
+
+  function processFloorAsset(img) {
+    const cropped = processWallAsset(img);
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = 128;
+    tileCanvas.height = 128;
+    const tCtx = tileCanvas.getContext('2d');
+    tCtx.imageSmoothingEnabled = false;
+    tCtx.drawImage(cropped, 0, 0, cropped.width, cropped.height, 0, 0, 128, 128);
+    return tileCanvas;
+  }
+
+  function processSpriteSheet(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tCtx = tempCanvas.getContext('2d');
+    tCtx.drawImage(img, 0, 0);
+
+    const imgData = tCtx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    const sampleIdx = (3 * w + 3) * 4;
+    const bgR = data[sampleIdx];
+    const bgG = data[sampleIdx + 1];
+    const bgB = data[sampleIdx + 2];
+
+    const hardThreshold = 78;
+    const softThreshold = 108;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      const distBg = Math.sqrt(
+        (r - bgR) * (r - bgR) +
+        (g - bgG) * (g - bgG) +
+        (b - bgB) * (b - bgB)
+      );
+
+      const isMagenta = r > 150 && b > 150 && g < 110 && (r + b - 2 * g) > 160;
+
+      if (distBg < hardThreshold || isMagenta) {
+        data[i + 3] = 0;
+      } else if (distBg < softThreshold) {
+        const alphaFactor = (distBg - hardThreshold) / (softThreshold - hardThreshold);
+        data[i + 3] = Math.round(data[i + 3] * alphaFactor);
+        if (r > g && b > g) {
+          data[i] = Math.min(r, g + 20);
+          data[i + 2] = Math.min(b, g + 20);
+        }
+      }
+    }
+
+    tCtx.putImageData(imgData, 0, 0);
+
+    const cellW = Math.floor(w / 3);
+    const cellH = Math.floor(h / 3);
+    const normSize = 128;
+    const frames = [];
+
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        const pad = 4;
+        const sx = col * cellW + pad;
+        const sy = row * cellH + pad;
+        const sw = cellW - pad * 2;
+        const sh = cellH - pad * 2;
+
+        const cellData = tCtx.getImageData(sx, sy, sw, sh).data;
+        let minX = sw, minY = sh, maxX = -1, maxY = -1;
+
+        for (let py = 0; py < sh; py++) {
+          for (let px = 0; px < sw; px++) {
+            const alpha = cellData[(py * sw + px) * 4 + 3];
+            if (alpha > 40) {
+              if (px < minX) minX = px;
+              if (px > maxX) maxX = px;
+              if (py < minY) minY = py;
+              if (py > maxY) maxY = py;
+            }
+          }
+        }
+
+        const fCanvas = document.createElement('canvas');
+        fCanvas.width = normSize;
+        fCanvas.height = normSize;
+        const fCtx = fCanvas.getContext('2d');
+        fCtx.imageSmoothingEnabled = false;
+
+        if (maxX >= minX && maxY >= minY) {
+          const bw = maxX - minX + 1;
+          const bh = maxY - minY + 1;
+          const scale = normSize / Math.max(sw, sh);
+          const dw = bw * scale;
+          const dh = bh * scale;
+          const dx = (normSize - dw) / 2;
+          const dy = normSize - dh - 4;
+
+          fCtx.drawImage(
+            tempCanvas,
+            sx + minX,
+            sy + minY,
+            bw,
+            bh,
+            dx,
+            dy,
+            dw,
+            dh
+          );
+        } else {
+          fCtx.drawImage(tempCanvas, sx, sy, sw, sh, 0, 0, normSize, normSize);
+        }
+
+        frames.push(fCanvas);
+      }
+    }
+
+    return frames;
+  }
+
+  function createFallbackFrames(cfg) {
+    const frames = [];
+    for (let idx = 0; idx < 9; idx++) {
+      const fCanvas = document.createElement('canvas');
+      fCanvas.width = 64;
+      fCanvas.height = 64;
+      const fCtx = fCanvas.getContext('2d');
+      fCtx.imageSmoothingEnabled = false;
+
+      const isDown = idx === 8;
+      fCtx.save();
+      if (isDown) {
+        fCtx.translate(32, 46);
+        fCtx.rotate(-Math.PI / 2);
+        fCtx.translate(-32, -32);
+      }
+
+      fCtx.fillStyle = cfg.accent;
+      fCtx.fillRect(20, 28, 24, 22);
+      fCtx.fillStyle = '#ffffff';
+      fCtx.fillRect(26, 31, 12, 12);
+      fCtx.fillStyle = '#d92525';
+      fCtx.fillRect(30, 33, 4, 8);
+      fCtx.fillRect(28, 35, 8, 4);
+
+      fCtx.fillStyle = '#f5ebe0';
+      fCtx.fillRect(20, 10, 24, 18);
+      fCtx.fillStyle = '#5c3a21';
+      fCtx.fillRect(18, 4, 6, 8);
+      fCtx.fillRect(40, 4, 6, 8);
+      fCtx.fillStyle = '#d92525';
+      fCtx.fillRect(18, 6, 6, 2);
+      fCtx.fillRect(40, 6, 6, 2);
+      fCtx.fillStyle = '#111';
+      fCtx.fillRect(25, 16, 3, 4);
+      fCtx.fillRect(36, 16, 3, 4);
+
+      fCtx.fillStyle = '#2b1d14';
+      const step = idx === 1 ? 4 : 0;
+      fCtx.fillRect(21 - step, 50, 8, 10);
+      fCtx.fillRect(35 + step, 50, 8, 10);
+
+      if (idx === 3 || idx === 4) {
+        fCtx.fillStyle = '#ffcc33';
+        fCtx.fillRect(44, 30, 14, 8);
+      } else if (idx === 6) {
+        fCtx.fillStyle = cfg.magicColor;
+        fCtx.beginPath();
+        fCtx.arc(50, 28, 8, 0, Math.PI * 2);
+        fCtx.fill();
+      }
+      fCtx.restore();
+      frames.push(fCanvas);
+    }
+    return frames;
+  }
+
+  // =========================================================================
+  // 3. ЕДИНЫЙ ЛОАДЕР ВСЕХ ИГРОВЫХ АССЕТОВ (СПРАЙТЫ + ФОН + АУДИО)
+  // =========================================================================
+  function loadAllGameAssets() {
+    const progressEl = document.getElementById('loader-progress');
+    const detailEl = document.getElementById('loader-detail');
+    const enterBtn = document.getElementById('enter-game-btn');
+    const retryBtn = document.getElementById('retry-load-btn');
+
+    enterBtn.disabled = true;
+    enterBtn.textContent = 'ЗАГРУЗКА...';
+    retryBtn.classList.add('hidden');
+    progressEl.style.width = '0%';
+
+    // 6 спрайт-листов + wall.jpg + floor.jpg + 4 аудиофайла (menu + 3 fight)
+    const totalAssets = FIGHTERS_CONFIG.length + 2 + MusicPlayer.getTotalTrackCount();
+    let doneCount = 0;
+    let okCount = 0;
+
+    function onStep(success, label) {
+      doneCount++;
+      if (success) okCount++;
+
+      const pct = Math.min(100, Math.round((doneCount / totalAssets) * 100));
+      progressEl.style.width = `${pct}%`;
+      detailEl.textContent = `Загружено: ${doneCount} / ${totalAssets} (${pct}%) — ${label}`;
+
+      if (doneCount >= totalAssets) {
+        renderRoster();
+        enterBtn.disabled = false;
+        enterBtn.textContent = 'ИГРАТЬ';
+        if (okCount === totalAssets) {
+          detailEl.textContent = `Все ассеты (${totalAssets} из ${totalAssets}) готовы! Нажмите «ИГРАТЬ».`;
+        } else {
+          detailEl.textContent = `Готово: ${okCount} из ${totalAssets} (остальные заменены резервными).`;
+          retryBtn.classList.remove('hidden');
+        }
+      }
+    }
+
+    // 1. Загрузка 6 спрайт-листов персонажей
+    FIGHTERS_CONFIG.forEach((cfg) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          spriteSheets[cfg.id] = processSpriteSheet(img);
+          onStep(true, cfg.name);
+        } catch (err) {
+          spriteSheets[cfg.id] = createFallbackFrames(cfg);
+          onStep(false, cfg.name);
+        }
+      };
+      img.onerror = () => {
+        spriteSheets[cfg.id] = createFallbackFrames(cfg);
+        onStep(false, cfg.name);
+      };
+      img.src = cfg.file;
+    });
+
+    // 2. Загрузка стены таверны (wall.jpg)
+    const wallImg = new Image();
+    wallImg.crossOrigin = 'anonymous';
+    wallImg.onload = () => {
+      try {
+        envAssets.wallCanvas = processWallAsset(wallImg);
+        onStep(true, 'Стена таверны');
+      } catch (err) {
+        envAssets.wallCanvas = null;
+        onStep(false, 'Стена таверны');
+      }
+    };
+    wallImg.onerror = () => {
+      envAssets.wallCanvas = null;
+      onStep(false, 'Стена таверны');
+    };
+    wallImg.src = ENV_FILES.wall;
+
+    // 3. Загрузка пола таверны (floor.jpg)
+    const floorImg = new Image();
+    floorImg.crossOrigin = 'anonymous';
+    floorImg.onload = () => {
+      try {
+        envAssets.floorTile = processFloorAsset(floorImg);
+        envAssets.floorPattern = ctx.createPattern(envAssets.floorTile, 'repeat');
+        onStep(true, 'Пол таверны');
+      } catch (err) {
+        envAssets.floorTile = null;
+        envAssets.floorPattern = null;
+        onStep(false, 'Пол таверны');
+      }
+    };
+    floorImg.onerror = () => {
+      envAssets.floorTile = null;
+      envAssets.floorPattern = null;
+      onStep(false, 'Пол таверны');
+    };
+    floorImg.src = ENV_FILES.floor;
+
+    // 4. Предзагрузка музыкальных тем (menu.ogg и 3 темы fight-*.ogg)
+    MusicPlayer.preloadAll((ok, src) => {
+      const shortName = src.split('/').pop();
+      onStep(ok, shortName);
+    });
+  }
+
+  function renderRoster() {
+    const grid = document.getElementById('roster-grid');
+    grid.innerHTML = '';
+
+    FIGHTERS_CONFIG.forEach((cfg) => {
+      const card = document.createElement('div');
+      card.className = 'fighter-card' + (cfg.id === selectedFighterId ? ' selected' : '');
+      card.onclick = () => {
+        SoundEngine.init();
+        SoundEngine.play('block', 0.6);
+        selectedFighterId = cfg.id;
+        renderRoster();
+      };
+
+      const pBox = document.createElement('div');
+      pBox.className = 'portrait-box';
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = 64;
+      pCanvas.height = 64;
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = false;
+
+      const frames = spriteSheets[cfg.id];
+      if (frames && frames[0]) {
+        const f = frames[0];
+        pCtx.drawImage(f, f.width * 0.1, f.height * 0.04, f.width * 0.8, f.height * 0.8, 0, 0, 64, 64);
+      }
+
+      pBox.appendChild(pCanvas);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'fighter-name';
+      nameEl.textContent = cfg.name;
+
+      const roleEl = document.createElement('div');
+      roleEl.className = 'fighter-role';
+      roleEl.textContent = cfg.role;
+
+      card.appendChild(pBox);
+      card.appendChild(nameEl);
+      card.appendChild(roleEl);
+      grid.appendChild(card);
+    });
+  }
+
+  // Переход из лоадера в меню выбора персонажа по клику на «ИГРАТЬ»
+  document.getElementById('enter-game-btn').onclick = () => {
+    SoundEngine.init();
+    SoundEngine.play('pickup', 0.85);
+    document.getElementById('loader-screen').classList.add('hidden');
+    document.getElementById('select-screen').classList.remove('hidden');
+    MusicPlayer.playMenu();
+  };
+
+  document.getElementById('retry-load-btn').onclick = loadAllGameAssets;
+
+  // Синхронизация текста кнопок музыки в HUD и меню
+  function updateMusicButtonsUI() {
+    const label = MusicPlayer.isEnabled() ? 'МУЗЫКА: ВКЛ' : 'МУЗЫКА: ВЫКЛ';
+    document.getElementById('toggle-music-btn').textContent = label;
+    document.getElementById('menu-music-btn').textContent = label;
+  }
+
+  document.getElementById('toggle-music-btn').onclick = () => {
+    MusicPlayer.toggle();
+    updateMusicButtonsUI();
+  };
+
+  document.getElementById('menu-music-btn').onclick = () => {
+    MusicPlayer.toggle();
+    updateMusicButtonsUI();
+  };
+
+  // Ручной переключатель звуковых эффектов
+  const toggleSoundBtn = document.getElementById('toggle-sound-btn');
+  toggleSoundBtn.onclick = () => {
+    const enabled = SoundEngine.toggle();
+    toggleSoundBtn.textContent = enabled ? 'ЗВУК: ВКЛ' : 'ЗВУК: ВЫКЛ';
+  };
+
+  // Ручной переключатель экранного геймпада
+  const mobileControlsEl = document.getElementById('mobile-controls');
+  const togglePadBtn = document.getElementById('toggle-pad-btn');
+  togglePadBtn.onclick = () => {
+    const isVisible = getComputedStyle(mobileControlsEl).display !== 'none';
+    if (isVisible) {
+      mobileControlsEl.classList.remove('force-show');
+      mobileControlsEl.classList.add('force-hide');
+    } else {
+      mobileControlsEl.classList.remove('force-hide');
+      mobileControlsEl.classList.add('force-show');
+    }
+  };
+
+  // Состояние клавиш
+  const keys = {};
+  const justPressed = {};
+  window.addEventListener('keydown', (e) => {
+    SoundEngine.init();
+    if (!keys[e.code]) {
+      justPressed[e.code] = true;
+    }
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  // Сенсорные кнопки (поддержка мультитача)
+  document.querySelectorAll('.touch-btn').forEach((btn) => {
+    const code = btn.dataset.key;
+    if (!code) return;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      SoundEngine.init();
+      if (!keys[code]) justPressed[code] = true;
+      keys[code] = true;
+      btn.classList.add('pressed');
+    }, { passive: false });
+    btn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      keys[code] = false;
+      btn.classList.remove('pressed');
+    }, { passive: false });
+    btn.addEventListener('touchcancel', (e) => {
+      e.preventDefault();
+      keys[code] = false;
+      btn.classList.remove('pressed');
+    }, { passive: false });
+  });
+
+  // Игровая логика (массовая потасовка Free-For-All в таверне в духе LF2)
+  const ARENA = {
+    topY: 235,
+    bottomY: 422,
+    leftX: 40,
+    rightX: 760
+  };
+
+  let gameRunning = false;
+  let fighters = [];
+  let projectiles = [];
+  let pickups = [];
+  let particles = [];
+  let score = 0;
+  let koCount = 0;
+  let aleSpawnTimer = 300;
+  let lastTarget = null;
+
+  class Fighter {
+    constructor(cfg, isPlayer, x, y) {
+      this.cfg = cfg;
+      this.isPlayer = isPlayer;
+      this.x = x;
+      this.y = y;
+      this.z = 0;
+      this.vz = 0;
+      this.dir = x < 400 ? 1 : -1;
+
+      this.hp = cfg.maxHp;
+      this.maxHp = cfg.maxHp;
+      this.mp = cfg.maxMp;
+      this.maxMp = cfg.maxMp;
+
+      this.state = 'idle';
+      this.stateTimer = 0;
+      this.animTimer = Math.floor(Math.random() * 20);
+      this.comboStep = 0;
+      this.hitDealt = false;
+      this.aiCooldown = 15 + Math.floor(Math.random() * 25);
+      this.aiTarget = null;
+      this.aiRetargetTimer = 0;
+      this.aiStuckTimer = 0;
+      this.prevX = x;
+      this.prevY = y;
+    }
+
+    get isAlive() {
+      return this.hp > 0;
+    }
+
+    get isTargetable() {
+      return this.hp > 0 && this.state !== 'down';
+    }
+
+    takeDamage(dmg, knockbackX, attacker) {
+      if (this.state === 'down' || !this.isAlive) return;
+
+      const isPlayerInvolved = this.isPlayer || (attacker && attacker.isPlayer);
+      const vol = isPlayerInvolved ? 1.0 : 0.4;
+
+      if (attacker && attacker.isPlayer) {
+        lastTarget = this;
+      }
+
+      if (this.state === 'block' && Math.sign(knockbackX) !== this.dir) {
+        const blockedDmg = Math.max(1, Math.round(dmg * 0.2));
+        this.hp = Math.max(0, this.hp - blockedDmg);
+        this.x += knockbackX * 0.35;
+        SoundEngine.play('block', vol);
+        spawnParticles(this.x, this.y - this.z - 45, '#66ccff', 6);
+        return;
+      }
+
+      this.hp = Math.max(0, this.hp - dmg);
+      this.x += knockbackX;
+
+      if (!this.isPlayer && attacker && attacker.isAlive) {
+        this.aiTarget = attacker;
+        this.aiRetargetTimer = 110;
+      }
+
+      spawnParticles(this.x, this.y - this.z - 45, '#ff3333', 10);
+
+      if (this.hp <= 0) {
+        this.state = 'down';
+        this.stateTimer = 9999;
+        this.vz = 4.5;
+        SoundEngine.play('ko', isPlayerInvolved ? 1.0 : 0.65);
+        if (attacker && attacker.isPlayer) {
+          score += 150;
+          koCount++;
+        }
+      } else if (dmg >= 19 || this.z > 0) {
+        this.state = 'down';
+        this.stateTimer = 34;
+        this.vz = 4.0;
+        SoundEngine.play('hit', vol);
+      } else {
+        this.state = 'hurt';
+        this.stateTimer = 14;
+        SoundEngine.play('hit', vol);
+      }
+    }
+
+    update() {
+      this.animTimer++;
+
+      if (this.isAlive && this.mp < this.maxMp && this.animTimer % 8 === 0) {
+        this.mp = Math.min(this.maxMp, this.mp + 1);
+      }
+
+      if (this.z > 0 || this.vz !== 0) {
+        this.z += this.vz;
+        this.vz -= 0.45;
+        if (this.z <= 0) {
+          this.z = 0;
+          this.vz = 0;
+          if (this.state === 'jump') {
+            this.state = 'idle';
+          }
+        }
+      }
+
+      if (this.stateTimer > 0) {
+        this.stateTimer--;
+        if (this.stateTimer === 0 && this.isAlive) {
+          this.state = this.z > 0 ? 'jump' : 'idle';
+          this.hitDealt = false;
+        }
+      }
+
+      if (!this.isAlive) {
+        this.clampPosition();
+        return;
+      }
+
+      if (this.isPlayer) {
+        this.handlePlayerInput();
+      } else {
+        this.handleAI();
+      }
+
+      if ((this.state === 'punch' || this.state === 'kick') && !this.hitDealt && this.stateTimer >= 6 && this.stateTimer <= 11) {
+        this.checkMeleeHit();
+      }
+
+      if (this.state === 'magic' && !this.hitDealt && this.stateTimer === 10) {
+        this.spawnMagicProjectile();
+        this.hitDealt = true;
+      }
+
+      this.clampPosition();
+    }
+
+    handlePlayerInput() {
+      const busy = ['punch', 'kick', 'magic', 'hurt', 'down'].includes(this.state);
+      if (busy) return;
+
+      if (keys['KeyL'] || keys['KeyC']) {
+        this.state = 'block';
+        return;
+      } else if (this.state === 'block') {
+        this.state = 'idle';
+      }
+
+      if ((keys['KeyU'] || keys['KeyV']) && this.mp >= 35) {
+        this.mp -= 35;
+        this.state = 'magic';
+        this.stateTimer = 20;
+        this.hitDealt = false;
+        SoundEngine.play('magic', 1.0);
+        return;
+      }
+
+      if (justPressed['KeyJ'] || justPressed['KeyZ'] || keys['KeyJ'] || keys['KeyZ']) {
+        this.state = this.comboStep === 0 ? 'punch' : 'kick';
+        this.comboStep = (this.comboStep + 1) % 2;
+        this.stateTimer = 15;
+        this.hitDealt = false;
+        SoundEngine.play('swing', 0.9);
+        return;
+      }
+
+      if ((keys['KeyK'] || keys['KeyX']) && this.z === 0) {
+        this.vz = 8.2;
+        this.state = 'jump';
+        SoundEngine.play('jump', 0.85);
+      }
+
+      let dx = 0;
+      let dy = 0;
+      if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+      if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+      if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        this.x += (dx / len) * this.cfg.speed;
+        this.y += (dy / len) * (this.cfg.speed * 0.72);
+        if (dx !== 0) this.dir = Math.sign(dx);
+        if (this.z === 0) this.state = 'walk';
+      } else if (this.z === 0) {
+        this.state = 'idle';
+      }
+    }
+
+    pickBestTarget() {
+      let candidates = fighters.filter((f) => f !== this && f.isTargetable);
+      if (candidates.length === 0) {
+        candidates = fighters.filter((f) => f !== this && f.isAlive);
+      }
+      if (candidates.length === 0) return null;
+
+      const player = candidates.find((f) => f.isPlayer);
+      if (player && Math.random() < 0.45) {
+        return player;
+      }
+
+      candidates.sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y));
+      return candidates[0];
+    }
+
+    handleAI() {
+      const busy = ['punch', 'kick', 'magic', 'hurt', 'down'].includes(this.state);
+      if (busy) return;
+
+      if (Math.hypot(this.x - this.prevX, this.y - this.prevY) < 0.2 && this.state === 'walk') {
+        this.aiStuckTimer++;
+      } else {
+        this.aiStuckTimer = 0;
+      }
+      this.prevX = this.x;
+      this.prevY = this.y;
+
+      if (!this.aiTarget || !this.aiTarget.isTargetable || this.aiRetargetTimer <= 0 || this.aiStuckTimer > 25) {
+        this.aiTarget = this.pickBestTarget();
+        this.aiRetargetTimer = 65 + Math.floor(Math.random() * 65);
+        this.aiStuckTimer = 0;
+      } else {
+        this.aiRetargetTimer--;
+      }
+
+      const target = this.aiTarget;
+      if (!target) {
+        this.state = 'idle';
+        return;
+      }
+
+      if (this.aiCooldown > 0) {
+        this.aiCooldown--;
+      }
+
+      const dx = target.x - this.x;
+      const dy = target.y - this.y;
+      const distX = Math.abs(dx);
+      const distY = Math.abs(dy);
+
+      if (dx !== 0) this.dir = Math.sign(dx);
+
+      if (this.aiCooldown === 0 && distX > 130 && distX < 380 && distY < 28 && this.mp >= 35 && Math.random() < 0.045) {
+        this.mp -= 35;
+        this.state = 'magic';
+        this.stateTimer = 20;
+        this.hitDealt = false;
+        this.aiCooldown = 65;
+        SoundEngine.play('magic', 0.45);
+        return;
+      }
+
+      if (distX <= 64 && distY <= 24) {
+        if (this.aiCooldown === 0) {
+          this.state = this.comboStep === 0 ? 'punch' : 'kick';
+          this.comboStep = (this.comboStep + 1) % 2;
+          this.stateTimer = 15;
+          this.hitDealt = false;
+          this.aiCooldown = 26 + Math.floor(Math.random() * 20);
+          SoundEngine.play('swing', 0.3);
+        } else {
+          const strafeY = Math.sin(this.animTimer * 0.08) * (this.cfg.speed * 0.4);
+          this.y += strafeY;
+          this.state = 'walk';
+        }
+        return;
+      }
+
+      const stopDist = 46;
+      const moveX = distX > stopDist ? Math.sign(dx) * (this.cfg.speed * 0.85) : 0;
+      const moveY = distY > 10 ? Math.sign(dy) * (this.cfg.speed * 0.7) : 0;
+      this.x += moveX;
+      this.y += moveY;
+      this.state = (moveX !== 0 || moveY !== 0) ? 'walk' : 'idle';
+    }
+
+    checkMeleeHit() {
+      const reach = this.state === 'kick' ? 76 : 68;
+      const dmg = this.state === 'kick' ? Math.round(this.cfg.power * 1.25) : this.cfg.power;
+
+      fighters.forEach((other) => {
+        if (other === this || !other.isTargetable) return;
+        const dx = other.x - this.x;
+        const dy = Math.abs(other.y - this.y);
+        const dz = Math.abs(other.z - this.z);
+
+        const inFront = this.dir > 0 ? (dx >= -14 && dx <= reach) : (dx <= 14 && dx >= -reach);
+
+        if (inFront && dy <= 28 && dz <= 40) {
+          other.takeDamage(dmg, this.dir * (this.state === 'kick' ? 18 : 11), this);
+          this.hitDealt = true;
+        }
+      });
+    }
+
+    spawnMagicProjectile() {
+      projectiles.push({
+        x: this.x + this.dir * 34,
+        y: this.y,
+        z: this.z + 36,
+        vx: this.dir * 6.5,
+        owner: this,
+        dmg: Math.round(this.cfg.power * 1.65),
+        color: this.cfg.magicColor,
+        type: this.cfg.magicType,
+        life: 90
+      });
+    }
+
+    clampPosition() {
+      this.x = Math.max(ARENA.leftX, Math.min(ARENA.rightX, this.x));
+      this.y = Math.max(ARENA.topY, Math.min(ARENA.bottomY, this.y));
+    }
+
+    draw(ctx) {
+      const frames = spriteSheets[this.cfg.id];
+      if (!frames) return;
+
+      let frameIdx = FRAME_INDEX.idle;
+      if (this.state === 'walk') {
+        frameIdx = Math.floor(this.animTimer / 8) % 2 === 0 ? FRAME_INDEX.walk : FRAME_INDEX.idle;
+      } else if (this.state === 'jump') {
+        frameIdx = FRAME_INDEX.jump;
+      } else if (this.state === 'punch') {
+        frameIdx = FRAME_INDEX.punch;
+      } else if (this.state === 'kick') {
+        frameIdx = FRAME_INDEX.kick;
+      } else if (this.state === 'block') {
+        frameIdx = FRAME_INDEX.block;
+      } else if (this.state === 'magic') {
+        frameIdx = FRAME_INDEX.magic;
+      } else if (this.state === 'hurt') {
+        frameIdx = FRAME_INDEX.hurt;
+      } else if (this.state === 'down') {
+        frameIdx = FRAME_INDEX.down;
+      }
+
+      const sprite = frames[frameIdx] || frames[0];
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(this.x, this.y, 24, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawW = 86;
+      const drawH = 86;
+      const drawY = this.y - this.z - drawH + 8;
+
+      ctx.save();
+      ctx.translate(this.x, drawY + drawH / 2);
+      if (this.dir < 0) {
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      if (this.isAlive) {
+        const tagY = drawY - 12;
+        ctx.font = 'bold 11px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(this.cfg.name, this.x + 1, tagY + 1);
+        ctx.fillStyle = this.isPlayer ? '#ffcc33' : '#f4e8d1';
+        ctx.fillText(this.cfg.name, this.x, tagY);
+
+        const barW = 36;
+        ctx.fillStyle = '#2b0909';
+        ctx.fillRect(this.x - barW / 2, tagY + 3, barW, 3);
+        ctx.fillStyle = this.isPlayer ? '#4ade80' : '#e63946';
+        ctx.fillRect(this.x - barW / 2, tagY + 3, Math.max(0, (this.hp / this.maxHp) * barW), 3);
+      }
+    }
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 0.8) * 6,
+        color,
+        life: 16 + Math.random() * 10
+      });
+    }
+  }
+
+  function startGame() {
+    SoundEngine.init();
+    SoundEngine.play('pickup', 0.85);
+    MusicPlayer.playRandomFight();
+
+    document.getElementById('select-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+
+    fighters = [];
+    projectiles = [];
+    pickups = [];
+    particles = [];
+    score = 0;
+    koCount = 0;
+    lastTarget = null;
+    aleSpawnTimer = 260;
+
+    const spawnSpots = [
+      { x: 140, y: 295 },
+      { x: 660, y: 295 },
+      { x: 250, y: 385 },
+      { x: 550, y: 385 },
+      { x: 400, y: 270 },
+      { x: 400, y: 405 }
+    ];
+
+    const playerCfg = FIGHTERS_CONFIG.find((c) => c.id === selectedFighterId) || FIGHTERS_CONFIG[0];
+    const othersCfg = FIGHTERS_CONFIG.filter((c) => c.id !== selectedFighterId);
+
+    fighters.push(new Fighter(playerCfg, true, spawnSpots[0].x, spawnSpots[0].y));
+    othersCfg.forEach((cfg, idx) => {
+      const spot = spawnSpots[idx + 1];
+      fighters.push(new Fighter(cfg, false, spot.x, spot.y));
+    });
+
+    for (let i = 0; i < 2; i++) {
+      pickups.push({
+        x: 240 + i * 320,
+        y: 335,
+        type: 'ale'
+      });
+    }
+
+    gameRunning = true;
+  }
+
+  function drawTavernBackground() {
+    const hudHeight = 54;
+    const wallTop = hudHeight;
+    const wallHeight = ARENA.topY - wallTop;
+    const floorHeight = canvas.height - ARENA.topY;
+
+    if (envAssets.wallCanvas) {
+      const wc = envAssets.wallCanvas;
+      const targetAspect = canvas.width / wallHeight;
+      const srcAspect = wc.width / wc.height;
+
+      let sx = 0, sy = 0, sw = wc.width, sh = wc.height;
+      if (srcAspect > targetAspect) {
+        sw = Math.round(wc.height * targetAspect);
+        sx = Math.floor((wc.width - sw) / 2);
+      } else {
+        sh = Math.round(wc.width / targetAspect);
+        sy = Math.max(0, Math.floor((wc.height - sh) / 2));
+      }
+
+      ctx.drawImage(wc, sx, sy, sw, sh, 0, wallTop, canvas.width, wallHeight);
+    } else {
+      ctx.fillStyle = '#3b2110';
+      ctx.fillRect(0, wallTop, canvas.width, wallHeight);
+      ctx.fillStyle = '#291509';
+      for (let y = wallTop + 20; y < ARENA.topY; y += 34) {
+        ctx.fillRect(0, y, canvas.width, 5);
+      }
+    }
+
+    if (envAssets.floorPattern) {
+      ctx.save();
+      ctx.translate(0, ARENA.topY);
+      ctx.fillStyle = envAssets.floorPattern;
+      ctx.fillRect(0, 0, canvas.width, floorHeight);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#593319';
+      ctx.fillRect(0, ARENA.topY, canvas.width, floorHeight);
+      ctx.fillStyle = '#422410';
+      for (let y = ARENA.topY; y < canvas.height; y += 26) {
+        ctx.fillRect(0, y, canvas.width, 3);
+      }
+    }
+
+    ctx.fillStyle = 'rgba(20, 10, 4, 0.75)';
+    ctx.fillRect(0, ARENA.topY - 2, canvas.width, 4);
+  }
+
+  function drawLF2Hud() {
+    ctx.fillStyle = 'rgba(15, 8, 4, 0.9)';
+    ctx.fillRect(0, 0, canvas.width, 54);
+    ctx.fillStyle = '#6b3e1e';
+    ctx.fillRect(0, 52, canvas.width, 2);
+
+    const player = fighters.find((f) => f.isPlayer);
+    if (player) {
+      drawStatusSlot(player, 14, 7, true);
+    }
+
+    const aliveCount = fighters.filter((f) => f.isAlive).length;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffcc33';
+    ctx.font = 'bold 13px Courier New';
+    ctx.fillText(`В СТРОЮ: ${aliveCount} / ${fighters.length}`, canvas.width / 2, 21);
+    ctx.fillStyle = '#f4e8d1';
+    ctx.font = '12px Courier New';
+    ctx.fillText(`НОКАУТОВ: ${koCount} • ОЧКИ: ${score}`, canvas.width / 2, 39);
+
+    const enemy = (lastTarget && lastTarget.isAlive)
+      ? lastTarget
+      : fighters.find((f) => !f.isPlayer && f.isAlive);
+
+    if (enemy) {
+      drawStatusSlot(enemy, canvas.width - 254, 7, false);
+    }
+  }
+
+  function drawStatusSlot(fighter, x, y, isLeft) {
+    ctx.fillStyle = '#241309';
+    ctx.fillRect(x, y, 40, 40);
+    ctx.strokeStyle = isLeft ? '#ffcc33' : '#d93829';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, 40, 40);
+
+    const frames = spriteSheets[fighter.cfg.id];
+    if (frames && frames[0]) {
+      const f = frames[0];
+      ctx.drawImage(f, f.width * 0.1, f.height * 0.04, f.width * 0.8, f.height * 0.8, x + 2, y + 2, 36, 36);
+    }
+
+    const barX = x + 48;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px Courier New';
+    ctx.fillText(fighter.cfg.name, barX, y + 11);
+
+    ctx.fillStyle = '#3b0d0d';
+    ctx.fillRect(barX, y + 15, 180, 10);
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(barX, y + 15, Math.max(0, (fighter.hp / fighter.maxHp) * 180), 10);
+
+    ctx.fillStyle = '#0d213b';
+    ctx.fillRect(barX, y + 28, 180, 8);
+    ctx.fillStyle = '#3a86ff';
+    ctx.fillRect(barX, y + 28, Math.max(0, (fighter.mp / fighter.maxMp) * 180), 8);
+  }
+
+  function gameLoop() {
+    if (gameRunning) {
+      fighters.forEach((f) => f.update());
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx;
+        p.life--;
+
+        let hit = false;
+        fighters.forEach((target) => {
+          if (hit || target === p.owner || !target.isTargetable) return;
+          if (Math.abs(target.x - p.x) < 32 && Math.abs(target.y - p.y) < 26 && Math.abs(target.z + 35 - p.z) < 40) {
+            target.takeDamage(p.dmg, Math.sign(p.vx) * 20, p.owner);
+            hit = true;
+          }
+        });
+
+        if (hit || p.life <= 0 || p.x < 0 || p.x > canvas.width) {
+          if (hit) {
+            const isPlayerInvolved = p.owner.isPlayer;
+            SoundEngine.play('magicHit', isPlayerInvolved ? 1.0 : 0.45);
+          }
+          spawnParticles(p.x, p.y - p.z, p.color, 8);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      if (pickups.length < 3) {
+        aleSpawnTimer--;
+        if (aleSpawnTimer <= 0) {
+          pickups.push({
+            x: 120 + Math.random() * 560,
+            y: ARENA.topY + 30 + Math.random() * 145,
+            type: 'ale'
+          });
+          aleSpawnTimer = 360;
+        }
+      }
+
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const item = pickups[i];
+        const picker = fighters.find((f) => f.isAlive && Math.abs(f.x - item.x) < 34 && Math.abs(f.y - item.y) < 22);
+        if (picker) {
+          picker.hp = Math.min(picker.maxHp, picker.hp + 35);
+          picker.mp = Math.min(picker.maxMp, picker.mp + 40);
+          if (picker.isPlayer) {
+            score += 50;
+            SoundEngine.play('pickup', 1.0);
+          } else {
+            SoundEngine.play('pickup', 0.4);
+          }
+          spawnParticles(item.x, item.y - 16, '#ffcc33', 10);
+          pickups.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      const player = fighters.find((f) => f.isPlayer);
+      const aliveEnemies = fighters.filter((f) => !f.isPlayer && f.isAlive);
+
+      if (!player || !player.isAlive) {
+        gameRunning = false;
+        const winner = aliveEnemies[0];
+        document.getElementById('gameover-title').textContent = 'НОКАУТ В ТАВЕРНЕ!';
+        document.getElementById('gameover-stats').textContent =
+          `${winner ? `Победитель потасовки: ${winner.cfg.name} • ` : ''}Ваши нокауты: ${koCount} • Очки: ${score}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      } else if (aliveEnemies.length === 0) {
+        gameRunning = false;
+        score += 300;
+        SoundEngine.play('victory', 1.0);
+        document.getElementById('gameover-title').textContent = 'ЧЕМПИОН ТАВЕРНЫ!';
+        document.getElementById('gameover-stats').textContent =
+          `${player.cfg.name} остался последним на ногах! Нокаутов: ${koCount} • Очки: ${score}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      }
+    }
+
+    drawTavernBackground();
+
+    pickups.forEach((item) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(item.x, item.y, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#b5651d';
+      ctx.fillRect(item.x - 8, item.y - 18, 16, 16);
+      ctx.fillStyle = '#fff8e7';
+      ctx.fillRect(item.x - 9, item.y - 22, 18, 5);
+    });
+
+    const sortedFighters = [...fighters].sort((a, b) => a.y - b.y);
+    sortedFighters.forEach((f) => f.draw(ctx));
+
+    projectiles.forEach((p) => {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - p.z, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - p.z, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    particles.forEach((pt) => {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+    });
+
+    if (gameRunning) {
+      drawLF2Hud();
+    }
+
+    for (const k in justPressed) {
+      delete justPressed[k];
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  document.getElementById('start-btn').onclick = startGame;
+  document.getElementById('restart-btn').onclick = () => {
+    SoundEngine.init();
+    SoundEngine.play('block', 0.6);
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('select-screen').classList.remove('hidden');
+    MusicPlayer.playMenu();
+    renderRoster();
+  };
+
+  // Старт с предзагрузки всех ассетов на экране лоадера
+  loadAllGameAssets();
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
+
+
