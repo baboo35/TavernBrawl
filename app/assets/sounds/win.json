@@ -1,0 +1,10 @@
+{
+  "id": "win",
+  "description": "Victory fanfare",
+  "notes": [
+    { "type": "beep", "f": 523, "d": 0.16, "w": "square", "v": 0.22 },
+    { "type": "beep", "f": 659, "d": 0.16, "w": "square", "v": 0.22, "delay": 0.13 },
+    { "type": "beep", "f": 784, "d": 0.16, "w": "square", "v": 0.22, "delay": 0.26 },
+    { "type": "beep", "f": 1046, "d": 0.16, "w": "square", "v": 0.22, "delay": 0.39 }
+  ]
+}

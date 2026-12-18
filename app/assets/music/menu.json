@@ -1,0 +1,10 @@
+{
+  "id": "menu",
+  "bpm": 88,
+  "base": 146.83,
+  "wave": "triangle",
+  "bassWave": "triangle",
+  "hat": false,
+  "bass": [0, null, 7, null, 5, null, 7, null, 3, null, 10, null, 7, null, 5, null],
+  "lead": [12, null, 15, null, 14, null, 10, null, 12, null, 15, null, 17, null, 15, null]
+}

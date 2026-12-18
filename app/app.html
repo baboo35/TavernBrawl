@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="be">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Little Goats: Tavern Brawl</title>
+<link rel="stylesheet" href="styles/main.css">
+<link rel="stylesheet" href="styles/ui.css">
+<link rel="stylesheet" href="styles/mobile.css">
+</head>
+<body>
+
+<!-- Кнопка языка поверх всех экранов -->
+<button id="global-lang-btn" title="Змяніць мову / Сменить язык / Change language">БЕЛ</button>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="800" height="450"></canvas>
+  <div id="hud-quick-controls">
+    <button id="hud-lang-btn" class="hud-mini-btn">БЕЛ</button>
+    <button id="toggle-music-btn" class="hud-mini-btn">МУЗЫКА: УКЛ</button>
+    <button id="toggle-sound-btn" class="hud-mini-btn">ГУК: УКЛ</button>
+  </div>
+</div>
+
+<!-- Сцена 1: Лоадер -->
+<div id="loader-screen" class="overlay">
+  <h1>LITTLE GOATS: TAVERN BRAWL</h1>
+  <div id="loader-subtitle" class="subtitle">Карчма «Казлятнік» • Падрыхтоўка да бойкі</div>
+  <div class="loader-box">
+    <div class="progress-track">
+      <div id="loader-progress" class="progress-fill"></div>
+    </div>
+    <div id="loader-detail">Ініцыялізацыя...</div>
+  </div>
+  <div class="menu-actions">
+    <button id="enter-game-btn" class="btn-primary" disabled>ЗАГРУЗКА...</button>
+    <button id="retry-load-btn" class="btn-secondary hidden">Паўтарыць загрузку</button>
+  </div>
+</div>
+
+<!-- Сцена 2: Выбор бойца -->
+<div id="select-screen" class="overlay hidden">
+  <h1>LITTLE GOATS: TAVERN BRAWL</h1>
+  <div id="select-subtitle" class="subtitle">Масавая бойка ў карчме «Казлятнік»</div>
+  <div id="status-banner" class="status-banner">Абяры свайго козліка-байца</div>
+  <div id="roster-grid"></div>
+  <div id="controls-hint" class="controls-hint">
+    <b>Кіраванне:</b> Стрэлкі / WASD — рух &nbsp;|&nbsp; <b>J / Z</b> — Удар &nbsp;|&nbsp;
+    <b>K / X</b> — Скачок &nbsp;|&nbsp; <b>L / C</b> — Блок &nbsp;|&nbsp; <b>U / V</b> — Спецпрыём
+  </div>
+  <div class="menu-actions">
+    <button id="start-btn" class="btn-primary">У БОЙКУ!</button>
+    <button id="menu-music-btn" class="btn-secondary">МУЗЫКА: УКЛ</button>
+  </div>
+</div>
+
+<!-- Сцена 3: Конец раунда -->
+<div id="gameover-screen" class="overlay hidden">
+  <h1 id="gameover-title">ПЕРАМОГА!</h1>
+  <div id="gameover-stats" class="subtitle"></div>
+  <button id="restart-btn" class="btn-primary">ЯШЧЭ БОЙКУ</button>
+</div>
+
+<!-- Сенсорное управление -->
+<div id="mobile-controls">
+  <div class="dpad">
+    <div></div>
+    <button class="touch-btn" data-key="ArrowUp">▲</button>
+    <div></div>
+    <button class="touch-btn" data-key="ArrowLeft">◀</button>
+    <button class="touch-btn" data-key="ArrowDown">▼</button>
+    <button class="touch-btn" data-key="ArrowRight">▶</button>
+  </div>
+  <div class="action-pad">
+    <button class="touch-btn" data-key="KeyJ">УДАР</button>
+    <button class="touch-btn" data-key="KeyK">СКАЧ</button>
+    <button class="touch-btn" data-key="KeyL">БЛОК</button>
+    <button class="touch-btn" data-key="KeyU">МАГІЯ</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

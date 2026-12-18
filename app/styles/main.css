@@ -1,0 +1,103 @@
+/* main.css — Базовые стили */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #120b07;
+  color: #f4e8d1;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-wrapper {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  max-width: 1120px;
+  max-height: 630px;
+  background: #1e120a;
+  border: 3px solid #6b3e1e;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+
+canvas#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Языковая кнопка */
+#global-lang-btn {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 50;
+  background: #2b190e;
+  color: #ffcc33;
+  border: 2px solid #8c552b;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+#global-lang-btn:hover {
+  border-color: #ffcc33;
+  background: #3f2414;
+}
+
+/* HUD быстрые кнопки */
+#hud-quick-controls {
+  position: absolute;
+  top: 58px;
+  right: 8px;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.hud-mini-btn {
+  background: rgba(26, 15, 8, 0.85);
+  color: #ffdf99;
+  border: 1px solid rgba(138, 82, 41, 0.85);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+.hud-mini-btn:hover {
+  opacity: 1;
+  border-color: #ffcc33;
+  color: #fff;
+}
+
+.hidden {
+  display: none !important;
+}

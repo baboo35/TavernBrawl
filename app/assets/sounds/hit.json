@@ -1,0 +1,8 @@
+{
+  "id": "hit",
+  "description": "Body impact",
+  "notes": [
+    { "type": "beep", "f": 160, "f2": 55, "d": 0.09, "w": "square", "v": 0.38 },
+    { "type": "noise", "d": 0.06, "v": 0.28, "fq": 420, "filter": "lowpass" }
+  ]
+}

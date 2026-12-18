@@ -1,0 +1,10 @@
+{
+  "id": "fight-fingerstyle",
+  "bpm": 100,
+  "base": 98,
+  "wave": "triangle",
+  "bassWave": "triangle",
+  "hat": false,
+  "bass": [0, 7, 12, 16, 0, 7, 12, 16, -2, 5, 10, 14, 0, 7, 12, 19],
+  "lead": [null, null, null, 19, null, null, 16, null, null, 14, null, null, 12, null, null, null]
+}

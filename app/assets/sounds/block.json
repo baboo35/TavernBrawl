@@ -1,0 +1,8 @@
+{
+  "id": "block",
+  "description": "Shield clang",
+  "notes": [
+    { "type": "beep", "f": 220, "d": 0.08, "w": "triangle", "v": 0.30 },
+    { "type": "beep", "f": 540, "f2": 500, "d": 0.05, "w": "square", "v": 0.14 }
+  ]
+}

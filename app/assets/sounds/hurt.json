@@ -1,0 +1,7 @@
+{
+  "id": "hurt",
+  "description": "Pain sound",
+  "notes": [
+    { "type": "beep", "f": 320, "f2": 110, "d": 0.14, "w": "sawtooth", "v": 0.26 }
+  ]
+}

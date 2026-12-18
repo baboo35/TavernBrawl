@@ -1,0 +1,43 @@
+{
+  "id": "bogdan",
+  "nameKey": "name_bogdan",
+  "roleKey": "role_tank",
+  "maxHp": 150,
+  "maxMp": 60,
+  "speed": 1.35,
+  "power": 1.30,
+  "magicColor": "#ff7722",
+  "magicType": "mug",
+  "accent": "#b3541e",
+  "deco": "cloak",
+  "body": {
+    "head": { "x": 50, "y": 16, "w": 28, "h": 28 },
+    "torso": { "x": 64, "y": 44, "w": 32, "h": 42 },
+    "legs": [
+      { "x": 68, "y": 86, "w": 9, "h": 20 },
+      { "x": 82, "y": 86, "w": 9, "h": 20 }
+    ],
+    "hooves": [
+      { "x": 67, "y": 104, "w": 11, "h": 8 },
+      { "x": 81, "y": 104, "w": 11, "h": 8 }
+    ],
+    "horns": [
+      { "x": 48, "y": 6, "w": 5, "h": 12 },
+      { "x": 75, "y": 6, "w": 5, "h": 12 }
+    ],
+    "arms": [
+      { "x": 42, "y": 48, "w": 8, "h": 16 },
+      { "x": 98, "y": 48, "w": 8, "h": 16 }
+    ],
+    "deco": { "type": "cloak", "x": 62, "y": 44, "w": 36, "h": 8 }
+  },
+  "colors": {
+    "fur": "#e6d7b8",
+    "fur2": "#d4c19a",
+    "dark": "#241708",
+    "pants": "#4a3423",
+    "hoof": "#2e2013",
+    "horn": "#f1e3c2",
+    "eye": "#140d06"
+  }
+}

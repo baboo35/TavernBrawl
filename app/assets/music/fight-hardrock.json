@@ -1,0 +1,10 @@
+{
+  "id": "fight-hardrock",
+  "bpm": 152,
+  "base": 82.41,
+  "wave": "square",
+  "bassWave": "sawtooth",
+  "hat": true,
+  "bass": [0, 0, null, 0, 3, 3, null, 3, 5, 5, null, 5, 3, 3, 2, null],
+  "lead": [12, null, 15, null, 17, null, 15, null, 12, null, 10, null, 8, null, 7, null]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "cast",
+  "description": "Magic charge",
+  "notes": [
+    { "type": "beep", "f": 300, "f2": 900, "d": 0.24, "w": "sine", "v": 0.22 },
+    { "type": "beep", "f": 620, "f2": 1240, "d": 0.20, "w": "square", "v": 0.10, "delay": 0.05 }
+  ]
+}

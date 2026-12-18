@@ -1,0 +1,8 @@
+{
+  "id": "ko",
+  "description": "Knockout",
+  "notes": [
+    { "type": "beep", "f": 220, "f2": 40, "d": 0.50, "w": "sawtooth", "v": 0.40 },
+    { "type": "noise", "d": 0.30, "v": 0.25, "fq": 300, "filter": "lowpass" }
+  ]
+}

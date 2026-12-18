@@ -1,0 +1,162 @@
+/* mobile.css — Сенсорное управление для мобильных устройств */
+
+/* Плавающая кнопка управления */
+#mobile-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+@media (pointer: coarse), (hover: none) {
+  #mobile-controls {
+    display: flex;
+  }
+}
+
+#mobile-controls.force-show {
+  display: flex !important;
+}
+
+#mobile-controls.force-hide {
+  display: none !important;
+}
+
+/* D-pad */
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, clamp(42px, 6.2vw, 54px));
+  grid-template-rows: repeat(2, clamp(42px, 6.2vw, 54px));
+  gap: 6px;
+  pointer-events: auto;
+}
+
+/* Action pad */
+.action-pad {
+  display: grid;
+  grid-template-columns: repeat(2, clamp(54px, 8vw, 70px));
+  grid-template-rows: repeat(2, clamp(42px, 6.2vw, 54px));
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* Кнопки тача */
+.touch-btn {
+  background: rgba(42, 24, 12, 0.58);
+  border: 2px solid rgba(255, 204, 51, 0.55);
+  color: #fff3d1;
+  text-shadow: 1px 1px 0 #000;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: clamp(12px, 1.6vw, 14px);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.touch-btn:active,
+.touch-btn.pressed {
+  background: rgba(185, 45, 28, 0.82);
+  border-color: #ffcc33;
+  transform: scale(0.95);
+}
+
+/* Круговой стик */
+#stick-zone {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#stick-base {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(58, 40, 22, 0.35) 0%, rgba(26, 16, 8, 0.72) 100%);
+  border: 3px solid rgba(255, 217, 138, 0.45);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(0, 0, 0, 0.6);
+}
+
+#stick-zone.active #stick-base {
+  border-color: rgba(255, 217, 138, 0.85);
+  background: radial-gradient(circle, rgba(85, 58, 30, 0.45) 0%, rgba(26, 16, 8, 0.82) 100%);
+}
+
+#stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
+  margin-top: -28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe5a8, #b88335);
+  border: 2px solid #3a2413;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Кнопки действий */
+#m-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 14px;
+  pointer-events: auto;
+  align-items: center;
+  justify-items: center;
+}
+
+.abtn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 217, 138, 0.55);
+  background: rgba(42, 28, 16, 0.78);
+  color: #ffd98a;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+  touch-action: none;
+}
+
+.abtn.pressed {
+  background: rgba(255, 217, 138, 0.42);
+  border-color: #fff;
+  color: #fff;
+  transform: scale(0.92);
+}
+
+.abtn.big {
+  width: 82px;
+  height: 82px;
+  font-size: 14px;
+}
+
+.abtn.magic {
+  border-color: rgba(176, 127, 232, 0.85);
+  color: #d7befa;
+}
+
+.abtn.magic.pressed {
+  background: rgba(176, 127, 232, 0.45);
+}

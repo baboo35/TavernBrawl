@@ -1,0 +1,8 @@
+{
+  "id": "swing",
+  "description": "Attack whoosh",
+  "notes": [
+    { "type": "noise", "f": 1400, "d": 0.07, "v": 0.10, "fq": 1400, "filter": "highpass" },
+    { "type": "beep", "f": 300, "f2": 140, "d": 0.07, "w": "sine", "v": 0.10 }
+  ]
+}

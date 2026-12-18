@@ -1,0 +1,43 @@
+{
+  "id": "alice",
+  "nameKey": "name_alice",
+  "roleKey": "role_enchantress",
+  "maxHp": 90,
+  "maxMp": 115,
+  "speed": 1.70,
+  "power": 0.95,
+  "magicColor": "#ff55aa",
+  "magicType": "ornament",
+  "accent": "#d16ba5",
+  "deco": "bow",
+  "body": {
+    "head": { "x": 50, "y": 16, "w": 28, "h": 28 },
+    "torso": { "x": 64, "y": 44, "w": 32, "h": 42 },
+    "legs": [
+      { "x": 68, "y": 86, "w": 9, "h": 20 },
+      { "x": 82, "y": 86, "w": 9, "h": 20 }
+    ],
+    "hooves": [
+      { "x": 67, "y": 104, "w": 11, "h": 8 },
+      { "x": 81, "y": 104, "w": 11, "h": 8 }
+    ],
+    "horns": [
+      { "x": 48, "y": 6, "w": 5, "h": 12 },
+      { "x": 75, "y": 6, "w": 5, "h": 12 }
+    ],
+    "arms": [
+      { "x": 42, "y": 48, "w": 8, "h": 16 },
+      { "x": 98, "y": 48, "w": 8, "h": 16 }
+    ],
+    "deco": { "type": "bow", "x": 72, "y": 8, "w": 12, "h": 8 }
+  },
+  "colors": {
+    "fur": "#e6d7b8",
+    "fur2": "#d4c19a",
+    "dark": "#241708",
+    "pants": "#4a3423",
+    "hoof": "#2e2013",
+    "horn": "#f1e3c2",
+    "eye": "#140d06"
+  }
+}

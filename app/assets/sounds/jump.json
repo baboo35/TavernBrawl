@@ -1,0 +1,7 @@
+{
+  "id": "jump",
+  "description": "Leap up",
+  "notes": [
+    { "type": "beep", "f": 240, "f2": 540, "d": 0.14, "w": "square", "v": 0.16 }
+  ]
+}
