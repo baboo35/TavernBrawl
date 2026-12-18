@@ -192,6 +192,9 @@ class GameEngine {
   }
 
   render() {
+    // Не рендерить когда демо-слой активен (экран выбора бойцов)
+    if (!this.gameRunning && !this.gameOverState) return;
+
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;

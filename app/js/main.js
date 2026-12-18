@@ -8,6 +8,7 @@ import { t, currentLang, getLangLabel, cycleLang, setLang, loadTranslations } fr
 import { InputManager } from './ui/input.js';
 import { OverlayManager } from './ui/overlay.js';
 import { GameEngine } from './engine/game.js';
+import { DemoLayer } from './engine/demo.js';
 import { drawGoat, drawFace, FRAME_SIZE } from './engine/renderer.js';
 
 // ====================================================================
@@ -36,6 +37,9 @@ const overlay = new OverlayManager();
 const game = new GameEngine(canvas, sound, music, { t, getFighterName }, {});
 game.fighterConfigs = FIGHTER_CONFIGS;
 game.spriteSheets = spriteSheets;
+
+// Демо-слой — фоновая потасовка NPC на экране выбора
+let demo = null;
 
 // ====================================================================
 // УТИЛИТЫ
@@ -282,6 +286,7 @@ function gameLoop() {
     document.getElementById('gameover-screen').classList.remove('hidden');
     document.getElementById('mobile-controls').classList.add('hidden');
     music.startMusic('menu');
+    demo.stop();
   }
 
   // Рендер
@@ -343,6 +348,7 @@ document.getElementById('enter-game-btn').onclick = () => {
   document.getElementById('loader-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
   music.startMusic('menu');
+  demo.start();
 };
 
 // Кнопка "Повторить загрузку"
@@ -357,6 +363,7 @@ document.getElementById('start-btn').onclick = () => {
   game.startGame();
   document.getElementById('select-screen').classList.add('hidden');
   document.getElementById('mobile-controls').classList.remove('hidden');
+  demo.stop();
 };
 
 // Кнопка "Реванш"
@@ -377,6 +384,7 @@ document.getElementById('menu-btn').onclick = () => {
   document.getElementById('gameover-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
   music.startMusic('menu');
+  demo.start();
   renderRoster();
 };
 
@@ -407,7 +415,10 @@ async function init() {
   // 4. Перерисовка ростера после загрузки персонажей
   renderRoster();
 
-  // 5. Запуск игрового цикла
+  // 5. Создание демо-слоя
+  demo = new DemoLayer(canvas, FIGHTER_CONFIGS);
+
+  // 6. Запуск игрового цикла
   requestAnimationFrame(gameLoop);
 }
 
