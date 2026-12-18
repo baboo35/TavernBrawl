@@ -92,6 +92,7 @@ function updateUI() {
   // Game over screen
   const goEl = document.getElementById('gameover-screen');
   document.getElementById('restart-btn').textContent = t('result_again');
+  document.getElementById('menu-btn').textContent = t('result_menu');
   if (goEl && !goEl.classList.contains('hidden') && game.gameOverState) {
     const go = game.gameOverState;
     document.getElementById('gameover-title').textContent = go.win ? t('result_win') : t('result_lose');
@@ -366,6 +367,17 @@ document.getElementById('restart-btn').onclick = () => {
   document.getElementById('gameover-screen').classList.add('hidden');
   music.startMusic('menu');
   game.startGame();
+};
+
+// Кнопка "В меню"
+document.getElementById('menu-btn').onclick = () => {
+  sound.init();
+  sound.play('block', 0.6);
+  game.gameOverState = null;
+  document.getElementById('gameover-screen').classList.add('hidden');
+  document.getElementById('select-screen').classList.remove('hidden');
+  music.startMusic('menu');
+  renderRoster();
 };
 
 // Кнопка "Начать бой"
