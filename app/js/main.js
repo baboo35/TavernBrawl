@@ -35,6 +35,7 @@ const music = new MusicPlayer(sound);
 const overlay = new OverlayManager();
 const game = new GameEngine(canvas, sound, music, { t, getFighterName }, {});
 game.fighterConfigs = FIGHTER_CONFIGS;
+game.spriteSheets = spriteSheets;
 
 // ====================================================================
 // УТИЛИТЫ
@@ -248,14 +249,27 @@ function renderRoster() {
 // ====================================================================
 // ИГРОВОЙ ЦИКЛ
 // ====================================================================
-let gameRunning = false;
-
 function gameLoop() {
   // Обновление
-  if (gameRunning) {
+  if (game.gameRunning) {
     const state = input.getState();
     game.update(state);
     input.clearJustPressed();
+  }
+
+  // Показать экран game over когда бой закончен
+  if (game.gameOverState && !document.getElementById('gameover-screen').classList.contains('hidden')) {
+    const go = game.gameOverState;
+    const titleEl = document.getElementById('gameover-title');
+    const statsEl = document.getElementById('gameover-stats');
+    titleEl.textContent = go.win ? t('result_win') : t('result_lose');
+    statsEl.textContent = go.win
+      ? `${t('result_winner', { name: getFighterName(go.playerId) })} • ${t('result_kos', { n: go.ko })}`
+      : `${t('result_winner', { name: getFighterName(go.winnerId) })} • ${t('result_kos', { n: go.ko })}`;
+    document.getElementById('select-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.remove('hidden');
+    document.getElementById('mobile-controls').classList.add('hidden');
+    music.startMusic('menu');
   }
 
   // Рендер
@@ -312,6 +326,7 @@ input.setupTouchButtons(document.getElementById('mobile-controls'));
 // Кнопка "Играть"
 document.getElementById('enter-game-btn').onclick = () => {
   sound.init();
+  music.init(sound);
   sound.play('pick', 0.85);
   document.getElementById('loader-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
@@ -324,10 +339,12 @@ document.getElementById('retry-load-btn').onclick = loadAllGameAssets;
 // Кнопка "Начать бой"
 document.getElementById('start-btn').onclick = () => {
   sound.init();
+  music.init(sound);
   sound.play('pick', 0.85);
   game.setSelectedFighter(selectedFighterId);
   game.startGame();
   document.getElementById('select-screen').classList.add('hidden');
+  document.getElementById('mobile-controls').classList.remove('hidden');
 };
 
 // Кнопка "Реванш"

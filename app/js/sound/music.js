@@ -73,12 +73,12 @@ class MusicPlayer {
     this.lastFightIdx = -1;
   }
 
-  init() {
+  init(sfxEngine) {
     if (this.enabled) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
+      this.ctx = sfxEngine.ctx || new AC();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.55;
       this.masterGain.connect(this.ctx.destination);

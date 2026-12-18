@@ -117,7 +117,7 @@ class Fighter {
     }
 
     if (this.isPlayer) {
-      this.handlePlayerInput(gameEvents);
+      this.handlePlayerInput(gameEvents, sound);
     } else {
       this.handleAI(fighters, sound);
     }
@@ -136,7 +136,7 @@ class Fighter {
     this.clampPosition();
   }
 
-  handlePlayerInput(gameEvents) {
+  handlePlayerInput(gameEvents, sound) {
     const busy = ['punch', 'kick', 'magic', 'hurt', 'down'].includes(this.state);
     if (busy) return;
 
@@ -285,7 +285,8 @@ class Fighter {
 
   checkMeleeHit(fighters) {
     const reach = this.state === 'kick' ? 76 : 68;
-    const dmg = this.state === 'kick' ? Math.round(this.charConfig.power * 1.25) : this.charConfig.power;
+    const baseDmg = this.state === 'kick' ? 11 : 7;
+    const dmg = Math.round(baseDmg * this.charConfig.power);
 
     for (const other of fighters) {
       if (other === this || !other.isTargetable) continue;
@@ -311,7 +312,7 @@ class Fighter {
       z: this.z + 36,
       vx: this.dir * 6.5,
       owner: this,
-      dmg: Math.round(this.charConfig.power * 1.65),
+      dmg: Math.round(16 * this.charConfig.power),
       color: this.charConfig.magicColor,
       type: this.charConfig.magicType,
       life: 90
