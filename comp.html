@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="be">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#100b07">
+<title>Little Goats: Tavern Brawl</title>
+<style>
+:root{
+  --gold:#ffd98a; --wood:#6b4a2a; --wood-d:#3c2716; --panel:#2a1c10; --ink:#f5ead1;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%}
+body{
+  background:#100b07;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  font-family:"Courier New",ui-monospace,Menlo,Consolas,monospace;color:var(--ink);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  touch-action:none;
+}
+#stage{
+  position:relative;
+  width:min(100vw,calc(100dvh * 16 / 9));
+  aspect-ratio:16/9;
+  background:#000;overflow:hidden;
+  box-shadow:0 0 0 2px #000,0 18px 60px rgba(0,0,0,.85);
+}
+#game{display:block;width:100%;height:100%;image-rendering:pixelated}
+button{font-family:inherit;touch-action:manipulation}
+
+/* ---------- Полноэкранные адаптивные оверлеи ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:30;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  text-align:center;
+  padding:calc(52px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px));
+  background:radial-gradient(circle at center,rgba(24,15,8,.88),rgba(10,6,3,.96));
+  overflow-y:auto;
+  touch-action:auto;
+}
+.hidden{display:none!important}
+.title{font-size:clamp(22px,5vw,46px);letter-spacing:2px;color:var(--gold);text-shadow:0 3px 0 #5a2e12;line-height:1.15}
+h2{font-size:clamp(18px,3.5vw,30px);letter-spacing:1px;color:var(--gold);text-shadow:0 2px 0 #5a2e12}
+.subtitle{font-size:clamp(12px,2.2vw,18px);color:#d8c39a;max-width:600px}
+.dim{color:#a8946f;font-size:clamp(11px,1.9vw,15px)}
+.tip{color:#c9a86a;font-size:clamp(11px,1.8vw,14px);max-width:560px;background:rgba(42,28,16,.7);padding:8px 14px;border:1px solid var(--wood)}
+.btn{
+  border:0;cursor:pointer;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:#3a2413;background:var(--gold);padding:12px 28px;font-size:clamp(13px,2.4vw,19px);
+  box-shadow:0 4px 0 #8a5a1e;transition:transform .05s;min-width:170px;
+}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a1e}
+.btn.ghost{background:#4a3320;color:var(--gold);box-shadow:0 4px 0 #241708}
+.btn.ghost:active{box-shadow:0 1px 0 #241708}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px}
+.helplist{list-style:none;display:flex;flex-direction:column;gap:9px;font-size:clamp(12px,2.1vw,16px);color:#e7d7b0;background:rgba(26,16,8,.75);border:2px solid var(--wood);padding:14px 20px;max-width:540px;width:100%}
+.helplist .goal{color:var(--gold);font-weight:700;margin-top:4px;border-top:1px dashed var(--wood);padding-top:8px}
+.dots{display:flex;gap:8px;margin:4px 0}
+.dots i{width:12px;height:12px;background:var(--gold);animation:blink 1s infinite steps(1)}
+.dots i:nth-child(2){animation-delay:.2s}
+.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%{opacity:1}61%,100%{opacity:.15}}
+
+/* ---------- Карточки выбора бойца ---------- */
+#cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(122px,142px));
+  gap:10px;
+  justify-content:center;
+  width:100%;
+  max-width:920px;
+  padding:4px;
+}
+.card{
+  padding:8px 7px;background:var(--panel);border:3px solid var(--wood);
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink);
+  transition:transform .08s,border-color .1s;
+}
+.card:hover{border-color:#b5894c}
+.card canvas{width:84px;height:84px;image-rendering:pixelated;background:#191007;border:1px solid #120a04}
+.card .cname{font-size:13px;font-weight:700;color:var(--gold)}
+.card .crole{font-size:10px;color:#c9a86a;letter-spacing:1px;text-transform:uppercase}
+.card .stat{display:flex;align-items:center;gap:4px;width:100%}
+.card .stat b{font-size:9px;color:#a8946f;font-weight:700;width:44px;text-align:left;overflow:hidden;white-space:nowrap}
+.card .stat i{display:block;flex:1;height:6px;background:#191007;border:1px solid #000;position:relative}
+.card .stat .fill{position:absolute;left:0;top:0;bottom:0;background:#c9a86a}
+.card.sel{border-color:var(--gold);background:#3d2914;transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.card:focus-visible,.btn:focus-visible,.corner:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ---------- Верхняя панель управления ---------- */
+.top-controls{
+  position:fixed;
+  top:calc(8px + env(safe-area-inset-top,0px));
+  right:calc(8px + env(safe-area-inset-right,0px));
+  z-index:45;
+  display:flex;gap:6px;align-items:center;
+}
+.corner{
+  height:34px;min-width:38px;padding:0 8px;
+  border:2px solid var(--wood);background:rgba(26,16,8,.92);color:var(--gold);
+  font-weight:700;font-size:11px;letter-spacing:.5px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:4px;
+}
+.corner:hover{border-color:var(--gold)}
+.corner:active{transform:translateY(2px)}
+.corner.muted{color:#8a7556;border-color:#3c2716;background:rgba(18,11,5,.88)}
+#mobile-toggle{display:none}
+body.in-fight #mobile-toggle{display:flex}
+
+.padicon{display:block;width:18px;height:12px;border:2px solid currentColor;border-radius:4px;position:relative}
+.padicon::before,.padicon::after{content:"";position:absolute;top:2px;width:3px;height:3px;background:currentColor}
+.padicon::before{left:3px}
+.padicon::after{right:3px}
+
+/* ---------- Боевой HUD ---------- */
+#hud{
+  position:absolute;top:0;left:0;right:0;z-index:20;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:6px;
+  padding:6px 6px 0 6px;pointer-events:none;
+}
+.panel{
+  display:flex;gap:7px;align-items:center;background:rgba(26,16,8,.84);
+  border:2px solid var(--wood);padding:4px 7px;pointer-events:auto;max-width:34%;
+}
+.panel.mid{
+  flex-direction:column;gap:1px;align-items:center;
+  font-size:clamp(9px,1.6vmin,12px);line-height:1.45;color:#e7d7b0;
+  padding:3px 10px;max-width:none;margin-top:34px;
+}
+.panel canvas{width:42px;height:42px;image-rendering:pixelated;background:#191007;border:1px solid #000;flex:none}
+.bars{width:clamp(90px,16vmin,165px);min-width:0}
+.nm{font-size:clamp(10px,1.8vmin,13px);font-weight:700;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:8px;color:#191007;background:var(--gold);padding:0 4px;border-radius:2px;letter-spacing:1px}
+.bar{height:8px;background:#140c05;border:1px solid #000;margin-top:3px;position:relative;overflow:hidden}
+.bar em{position:absolute;left:0;top:0;bottom:0;width:100%;background:#3f9e46;font-style:normal;transition:width .08s linear}
+.bar.mp em{background:#3e7ec9}
+.res-stats{display:flex;flex-direction:column;gap:5px;font-size:clamp(13px,2.4vw,19px);color:#e7d7b0;background:rgba(26,16,8,.8);border:2px solid var(--wood);padding:12px 24px}
+
+/* ---------- Круговой стик и кнопки действий (Мультитач) ---------- */
+#mobile-controls{
+  position:fixed;left:0;right:0;bottom:0;top:50px;z-index:25;display:none;
+  justify-content:space-between;align-items:flex-end;
+  padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));
+  pointer-events:none;
+}
+body.pad-show #mobile-controls{display:flex}
+
+#stick-zone{
+  position:relative;
+  width:168px;
+  height:168px;
+  pointer-events:auto;
+  touch-action:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+#stick-base{
+  position:relative;
+  width:136px;
+  height:136px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(58,40,22,.35) 0%,rgba(26,16,8,.72) 100%);
+  border:3px solid rgba(255,217,138,.45);
+  box-shadow:0 0 18px rgba(0,0,0,.55),inset 0 0 12px rgba(0,0,0,.6);
+  transition:border-color .1s,background .1s;
+}
+#stick-zone.active #stick-base{
+  border-color:rgba(255,217,138,.85);
+  background:radial-gradient(circle,rgba(85,58,30,.45) 0%,rgba(26,16,8,.82) 100%);
+}
+#stick-base::before,#stick-base::after{
+  content:"";position:absolute;background:rgba(255,217,138,.16);pointer-events:none;
+}
+#stick-base::before{left:50%;top:14px;bottom:14px;width:2px;transform:translateX(-50%)}
+#stick-base::after{top:50%;left:14px;right:14px;height:2px;transform:translateY(-50%)}
+
+#stick-knob{
+  position:absolute;
+  left:50%;top:50%;
+  width:56px;height:56px;
+  margin-left:-28px;margin-top:-28px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#ffe5a8,#b88335);
+  border:2px solid #3a2413;
+  box-shadow:0 4px 10px rgba(0,0,0,.7);
+  pointer-events:none;
+  will-change:transform;
+}
+
+#m-actions{
+  display:grid;
+  grid-template-columns:repeat(2,auto);
+  gap:14px;
+  pointer-events:auto;
+  align-items:center;
+  justify-items:center;
+  touch-action:none;
+}
+.abtn{
+  width:68px;height:68px;border-radius:50%;
+  border:3px solid rgba(255,217,138,.55);
+  background:rgba(42,28,16,.78);
+  color:var(--gold);font-weight:700;font-size:12px;letter-spacing:1px;
+  box-shadow:0 4px 10px rgba(0,0,0,.6);
+  touch-action:none;-webkit-tap-highlight-color:transparent;
+  transition:transform .04s,background .05s;
+}
+.abtn.pressed{
+  background:rgba(255,217,138,.42);
+  border-color:#fff;
+  color:#fff;
+  transform:scale(0.92);
+}
+.abtn.big{width:82px;height:82px;font-size:14px;border-color:rgba(255,217,138,.8)}
+.abtn.magic{border-color:rgba(176,127,232,.85);color:#d7befa}
+.abtn.magic.pressed{background:rgba(176,127,232,.45)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="800" height="450"></canvas>
+
+  <!-- Боевой HUD -->
+  <div id="hud" class="hidden">
+    <div class="panel">
+      <canvas id="p1-face" width="48" height="48"></canvas>
+      <div class="bars">
+        <div class="nm"><span id="p1-name"></span> <span class="tag" data-i18n="player_tag"></span></div>
+        <div class="bar hp"><em id="p1-hp"></em></div>
+        <div class="bar mp"><em id="p1-mp"></em></div>
+      </div>
+    </div>
+    <div class="panel mid">
+      <div id="hud-surv"></div>
+      <div id="hud-kos"></div>
+      <div id="hud-score"></div>
+    </div>
+    <div class="panel">
+      <div class="bars">
+        <div class="nm" id="p2-name"></div>
+        <div class="bar hp"><em id="p2-hp"></em></div>
+        <div class="bar mp"><em id="p2-mp"></em></div>
+      </div>
+      <canvas id="p2-face" width="48" height="48"></canvas>
+    </div>
+  </div>
+</div>
+<!-- Сенсорное управление: круговой стик + кнопки действий -->
+<div id="mobile-controls">
+  <div id="stick-zone">
+    <div id="stick-base">
+      <div id="stick-knob"></div>
+    </div>
+  </div>
+  <div id="m-actions">
+    <button class="abtn big" data-act="atk" data-i18n="m_punch" type="button"></button>
+    <button class="abtn" data-act="jump" data-i18n="m_jump" type="button"></button>
+    <button class="abtn" data-act="block" data-i18n="m_block" type="button"></button>
+    <button class="abtn magic" data-act="magic" data-i18n="m_magic" type="button"></button>
+  </div>
+</div>
+<!-- Экран загрузки -->
+<div id="loader" class="overlay">
+  <h1 class="title" data-i18n="title"></h1>
+  <p class="subtitle" data-i18n="subtitle"></p>
+  <div id="loader-anim" class="dots"><i></i><i></i><i></i></div>
+  <p id="loader-status" class="dim" data-i18n="loading_assets"></p>
+  <button id="btn-enter" class="btn hidden" data-i18n="enter_tavern" type="button"></button>
+  <p class="tip" data-i18n="loader_tip"></p>
+</div>
+<!-- Главное меню -->
+<div id="menu" class="overlay hidden">
+  <h1 class="title" data-i18n="title"></h1>
+  <p class="subtitle" data-i18n="subtitle"></p>
+  <button id="btn-start" class="btn" data-i18n="menu_start" type="button"></button>
+  <button id="btn-help" class="btn ghost" data-i18n="menu_controls" type="button"></button>
+</div>
+<!-- Подсказки управления -->
+<div id="help" class="overlay hidden">
+  <h2 data-i18n="menu_controls"></h2>
+  <ul class="helplist">
+    <li data-i18n="ctrl_move"></li>
+    <li data-i18n="ctrl_attack"></li>
+    <li data-i18n="ctrl_jump"></li>
+    <li data-i18n="ctrl_block"></li>
+    <li data-i18n="ctrl_magic"></li>
+    <li data-i18n="ctrl_ale"></li>
+    <li data-i18n="ctrl_goal" class="goal"></li>
+  </ul>
+  <button id="btn-help-back" class="btn ghost" data-i18n="back" type="button"></button>
+</div>
+<!-- Выбор бойца -->
+<div id="select" class="overlay hidden">
+  <h2 data-i18n="select_title"></h2>
+  <div id="cards"></div>
+  <div class="row">
+    <button id="btn-fight" class="btn" data-i18n="select_start" type="button"></button>
+    <button id="btn-back" class="btn ghost" data-i18n="back" type="button"></button>
+  </div>
+</div>
+<!-- Итоги боя -->
+<div id="result" class="overlay hidden">
+  <h1 id="result-title" class="title"></h1>
+  <p id="result-winner" class="subtitle"></p>
+  <div class="res-stats">
+    <p id="result-place"></p>
+    <p id="result-kos"></p>
+    <p id="result-score"></p>
+  </div>
+  <div class="row">
+    <button id="btn-again" class="btn" data-i18n="result_again" type="button"></button>
+    <button id="btn-change" class="btn ghost" data-i18n="result_change" type="button"></button>
+    <button id="btn-menu" class="btn ghost" data-i18n="result_menu" type="button"></button>
+  </div>
+</div>
+<!-- Панель быстрых настроек -->
+<div class="top-controls">
+  <button id="mobile-toggle" class="corner" type="button" aria-label="gamepad"><i class="padicon"></i></button>
+  <button id="sfx-btn" class="corner" type="button"></button>
+  <button id="mus-btn" class="corner" type="button"></button>
+  <button id="global-lang-btn" class="corner" type="button"></button>
+</div>
+
+<noscript><p style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd98a;font-family:monospace">JavaScript is required / Потрібен JavaScript / Требуется JavaScript</p></noscript>
+
+<script>"use strict";
+
+/* =====================================================================
+   Little Goats: Tavern Brawl
+   Исправление позиционирования теней:
+   Все позы персонажа отрисовываются в единой системе координат кадра 128x128,
+   где уровень пола (подошва копыт при стоянии и нижний край тела в нокауте)
+   жестко зафиксирован на единой опорной линии GROUND_LINE = 118.
+   ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
+
+const VIEW_W = 800, VIEW_H = 450;
+const ARENA = { topY: 235, bottomY: 422, left: 34, right: 766 };
+const FRAME = 128;
+const GROUND_LINE = 118; // Единая линия контакта с землей внутри кадра 128x128
+const GRAV = 780, JUMP_V = 315;
+const SPECIAL_COST = 35;
+const GAME_SPEED = 0.78;
+
+/* --------------------------- локализация ---------------------------- */
+const LS_KEY = "tavern_brawl_lang";
+const LS_AUDIO_KEY = "tavern_brawl_audio";
+const LANGS = ["by", "ru", "en"];
+const LANG_LABEL = { by: "БЕЛ", ru: "РУС", en: "ENG" };
+
+function detectLang() {
+  try { const s = localStorage.getItem(LS_KEY); if (s && LANGS.includes(s)) return s; } catch (e) {}
+  return "by";
+}
+let lang = detectLang();
+function saveLang() { try { localStorage.setItem(LS_KEY, lang); } catch (e) {} }
+
+const TRANSLATIONS = {
+  by: {
+    title: "Little Goats: Tavern Brawl",
+    subtitle: "Масавая бійка ў таверне «Казлятнік»",
+    loading_assets: "Падрыхтоўка таверны і аркестра…",
+    enter_tavern: "УВАЙСЦІ Ў ТАВЕРНУ",
+    loader_tip: "Падказка: на планшэце левы палец — сцік, правы — удары і скачкі",
+    menu_start: "У БОЙ!",
+    menu_controls: "Кіраванне",
+    ctrl_move: "Рух — сцік злева, стрэлкі або WASD",
+    ctrl_attack: "Удар рукой, затым нагой — J ці Z",
+    ctrl_jump: "Скок — K ці X",
+    ctrl_block: "Блок — L ці C (шкода −80%)",
+    ctrl_magic: "Спецпрыём — U ці V (35 MP)",
+    ctrl_ale: "Кружка элю: +35 HP і +40 MP",
+    ctrl_goal: "Кожны сам за сябе — застанься апошнім!",
+    back: "Назад",
+    select_title: "Абяры байца",
+    select_start: "Пачаць бой",
+    fight_go: "БОЙ!",
+    ko_msg: "НАКАУТ!",
+    player_tag: "ГУЛЕЦ",
+    hud_survivors: "Жывых: {n}",
+    hud_kos: "Накауты: {n}",
+    hud_score: "Ачкі: {n}",
+    result_win: "Перамога!",
+    result_lose: "Накаут…",
+    result_winner: "Пераможца: {name}",
+    result_place: "Месца: {n}",
+    result_kos: "Нокаўтаў: {n}",
+    result_score: "Ачкі: {n}",
+    result_again: "Рэванш",
+    result_change: "Змяніць байца",
+    result_menu: "У меню",
+    role_tank: "Танк",
+    role_warrior: "Ваяр",
+    role_bard: "Бард",
+    role_mage: "Маг",
+    role_ranger: "Следапыт",
+    role_enchantress: "Чараўніца",
+    stat_hp: "Здароўе",
+    stat_mp: "Мана",
+    stat_speed: "Хуткасць",
+    stat_power: "Сіла",
+    name_bogdan: "Багдан",
+    name_anton: "Антон",
+    name_pavel: "Паша",
+    name_vladimir: "Уладзімір",
+    name_andrew: "Андрэй",
+    name_alice: "Аліса",
+    lang_hint: "Мова: БЕЛ → РУС → ENG",
+    sfx_label: "ЗВУК",
+    mus_label: "МУЗ",
+    m_punch: "УДАР",
+    m_jump: "СКОК",
+    m_block: "БЛОК",
+    m_magic: "МАГІЯ",
+    pad_hint: "Паказаць/схаваць сэнсарнае кіраванне",
+  },
+  ru: {
+    title: "Little Goats: Tavern Brawl",
+    subtitle: "Массовая потасовка в таверне «Козлятник»",
+    loading_assets: "Подготовка таверны и оркестра…",
+    enter_tavern: "ВОЙТИ В ТАВЕРНУ",
+    loader_tip: "Подсказка: на планшете левый палец — стик, правый — удары и прыжки",
+    menu_start: "В БОЙ!",
+    menu_controls: "Управление",
+    ctrl_move: "Движение — стик слева, стрелки или WASD",
+    ctrl_attack: "Удар рукой, затем ногой — J или Z",
+    ctrl_jump: "Прыжок — K или X",
+    ctrl_block: "Блок — L или C (урон −80%)",
+    ctrl_magic: "Спецприём — U или V (35 MP)",
+    ctrl_ale: "Кружка эля: +35 HP и +40 MP",
+    ctrl_goal: "Каждый сам за себя — останься последним!",
+    back: "Назад",
+    select_title: "Выбери бойца",
+    select_start: "Начать бой",
+    fight_go: "БОЙ!",
+    ko_msg: "НОКАУТ!",
+    player_tag: "ИГРОК",
+    hud_survivors: "В живых: {n}",
+    hud_kos: "Нокауты: {n}",
+    hud_score: "Очки: {n}",
+    result_win: "Победа!",
+    result_lose: "Нокаут…",
+    result_winner: "Победитель: {name}",
+    result_place: "Место: {n}",
+    result_kos: "Нокаутов: {n}",
+    result_score: "Очки: {n}",
+    result_again: "Реванш",
+    result_change: "Сменить бойца",
+    result_menu: "В меню",
+    role_tank: "Танк",
+    role_warrior: "Воин",
+    role_bard: "Бард",
+    role_mage: "Маг",
+    role_ranger: "Следопыт",
+    role_enchantress: "Чаровница",
+    stat_hp: "Здоровье",
+    stat_mp: "Мана",
+    stat_speed: "Скорость",
+    stat_power: "Сила",
+    name_bogdan: "Богдан",
+    name_anton: "Антон",
+    name_pavel: "Паша",
+    name_vladimir: "Владимир",
+    name_andrew: "Андрей",
+    name_alice: "Алиса",
+    lang_hint: "Язык: БЕЛ → РУС → ENG",
+    sfx_label: "ЗВУК",
+    mus_label: "МУЗ",
+    m_punch: "УДАР",
+    m_jump: "ПРЫЖОК",
+    m_block: "БЛОК",
+    m_magic: "МАГИЯ",
+    pad_hint: "Показать/скрыть сенсорное управление",
+  },
+  en: {
+    title: "Little Goats: Tavern Brawl",
+    subtitle: "A free-for-all tavern brawl at the Goatpen",
+    loading_assets: "Preparing the tavern and band…",
+    enter_tavern: "ENTER TAVERN",
+    loader_tip: "Tip: on tablet use left thumb stick to move, right buttons to act",
+    menu_start: "FIGHT!",
+    menu_controls: "Controls",
+    ctrl_move: "Move — Left stick, Arrow keys or WASD",
+    ctrl_attack: "Punch, then kick — J or Z",
+    ctrl_jump: "Jump — K or X",
+    ctrl_block: "Block — L or C (damage −80%)",
+    ctrl_magic: "Special move — U or V (35 MP)",
+    ctrl_ale: "Ale mug: +35 HP and +40 MP",
+    ctrl_goal: "Free-for-all — be the last goat standing!",
+    back: "Back",
+    select_title: "Choose your fighter",
+    select_start: "Start fight",
+    fight_go: "FIGHT!",
+    ko_msg: "K.O.!",
+    player_tag: "PLAYER",
+    hud_survivors: "Alive: {n}",
+    hud_kos: "KOs: {n}",
+    hud_score: "Score: {n}",
+    result_win: "Victory!",
+    result_lose: "Knocked out…",
+    result_winner: "Winner: {name}",
+    result_place: "Place: {n}",
+    result_kos: "KOs: {n}",
+    result_score: "Score: {n}",
+    result_again: "Rematch",
+    result_change: "Change fighter",
+    result_menu: "Menu",
+    role_tank: "Tank",
+    role_warrior: "Warrior",
+    role_bard: "Bard",
+    role_mage: "Mage",
+    role_ranger: "Ranger",
+    role_enchantress: "Enchantress",
+    stat_hp: "Health",
+    stat_mp: "Mana",
+    stat_speed: "Speed",
+    stat_power: "Power",
+    name_bogdan: "Bohdan",
+    name_anton: "Anton",
+    name_pavel: "Pasha",
+    name_vladimir: "Uladzimir",
+    name_andrew: "Andrei",
+    name_alice: "Alisa",
+    lang_hint: "Language: БЕЛ → РУС → ENG",
+    sfx_label: "SFX",
+    mus_label: "MUS",
+    m_punch: "HIT",
+    m_jump: "JUMP",
+    m_block: "BLOCK",
+    m_magic: "MAGIC",
+    pad_hint: "Show/hide touch controls",
+  },
+};
+
+function t(key, vars) {
+  let s = TRANSLATIONS[lang][key];
+  if (s == null) s = TRANSLATIONS.en[key];
+  if (s == null) return key;
+  if (vars) for (const k in vars) s = s.split("{" + k + "}").join(vars[k]);
+  return s;
+}
+
+function cycleLang() {
+  lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+  saveLang();
+  updateUI();
+}
+
+function updateAudioBtns() {
+  const sfxB = $("#sfx-btn");
+  const musB = $("#mus-btn");
+  if (sfxB) {
+    sfxB.textContent = (Sound.sfxOn ? "🔊 " : "🔇 ") + t("sfx_label");
+    sfxB.classList.toggle("muted", !Sound.sfxOn);
+  }
+  if (musB) {
+    musB.textContent = (Sound.musOn ? "🎵 " : "🔇 ") + t("mus_label");
+    musB.classList.toggle("muted", !Sound.musOn);
+  }
+}
+
+function updateUI() {
+  document.documentElement.lang = lang === "by" ? "be" : lang;
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  const lb = $("#global-lang-btn");
+  if (lb) { lb.textContent = LANG_LABEL[lang]; lb.title = t("lang_hint"); }
+  const mt = $("#mobile-toggle");
+  if (mt) mt.title = t("pad_hint");
+  updateAudioBtns();
+  rebuildCards();
+  refreshCardSel();
+  if (G.state === "result") fillResult();
+}
+
+/* --------------------------- персонажи ------------------------------ */
+const STATE_KEYS = ["idle", "walk", "jump", "punch", "kick", "block", "magic", "hurt", "down"];
+const CHARS = [
+  { id: "bogdan",   nameKey: "name_bogdan",   role: "role_tank",        projectile: "mug",
+    maxHp: 150, maxMp: 60,  speed: 1.35, power: 1.30, accent: "#b3541e", deco: "cloak" },
+  { id: "anton",    nameKey: "name_anton",    role: "role_warrior",     projectile: "wave",
+    maxHp: 120, maxMp: 75,  speed: 1.60, power: 1.15, accent: "#c23b2e", deco: "band" },
+  { id: "pavel",    nameKey: "name_pavel",    role: "role_bard",        projectile: "note",
+    maxHp: 100, maxMp: 95,  speed: 1.75, power: 1.00, accent: "#3f8f4f", deco: "scarf" },
+  { id: "vladimir", nameKey: "name_vladimir", role: "role_mage",        projectile: "orb",
+    maxHp: 85,  maxMp: 125, speed: 1.50, power: 0.90, accent: "#7d4fc9", deco: "hat" },
+  { id: "andrew",   nameKey: "name_andrew",   role: "role_ranger",      projectile: "dart",
+    maxHp: 95,  maxMp: 100, speed: 2.00, power: 1.05, accent: "#2e7d6b", deco: "hood" },
+  { id: "alice",    nameKey: "name_alice",    role: "role_enchantress", projectile: "ornament",
+    maxHp: 90,  maxMp: 115, speed: 1.70, power: 0.95, accent: "#d16ba5", deco: "bow" },
+];
+
+/* --------------------------- глобальное состояние ------------------- */
+const cv = $("#game");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+const G = {
+  state: "loader",
+  fighters: [],
+  demo: [],
+  player: null,
+  selIdx: 0,
+  items: [], projs: [], parts: [], floats: [],
+  msg: null,
+  freeze: 0,
+  spawnT: 6,
+  deathOrder: [],
+  winner: null,
+  time: 0,
+};
+
+const SCREENS = { loader: "#loader", menu: "#menu", help: "#help", select: "#select", result: "#result" };
+
+function showScreen(name) {
+  for (const k in SCREENS) $(SCREENS[k]).classList.toggle("hidden", k !== name);
+  G.state = name || "fight";
+  $("#hud").classList.toggle("hidden", !!name);
+  document.body.classList.toggle("in-fight", !name);
+  if (Sound.ctx) ensureAudio();
+  updatePad();
+}
+
+/* --------------------------- звуковой движок (Чиптюн) ---------------- */
+const FIGHT_TRACKS = ["fight-hardrock", "fight-spanish", "fight-fingerstyle"];
+
+const SEQ_PATTERNS = {
+  "menu": { bpm: 84, base: 146.83, wave: "triangle", bassWave: "triangle", hat: false,
+    bass: [0,null,7,null, 5,null,7,null, 3,null,10,null, 7,null,5,null],
+    lead: [12,null,15,null, 14,null,10,null, 12,null,15,null, 17,null,15,null] },
+  "fight-hardrock": { bpm: 138, base: 82.41, wave: "square", bassWave: "sawtooth", hat: true,
+    bass: [0,0,null,0, 3,3,null,3, 5,5,null,5, 3,3,2,null],
+    lead: [12,null,15,null, 17,null,15,null, 12,null,10,null, 8,null,7,null] },
+  "fight-spanish": { bpm: 118, base: 110, wave: "square", bassWave: "triangle", hat: true,
+    bass: [0,null,0,1, 0,null,0,1, 5,null,5,6, 5,null,1,0],
+    lead: [12,13,12,8, 7,8,7,5, 12,13,15,13, 12,8,7,5] },
+  "fight-fingerstyle": { bpm: 94, base: 98, wave: "triangle", bassWave: "triangle", hat: false,
+    bass: [0,7,12,16, 0,7,12,16, -2,5,10,14, 0,7,12,19],
+    lead: [null,null,null,19, null,null,16,null, null,14,null,null, 12,null,null,null] },
+};
+
+const Sound = {
+  ctx: null, master: null, sfx: null, mus: null,
+  sfxOn: true, musOn: true,
+  seq: null, seqStep: 0, seqNext: 0, pat: null,
+
+  loadPrefs() {
+    try {
+      const raw = localStorage.getItem(LS_AUDIO_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (typeof p.sfx === "boolean") this.sfxOn = p.sfx;
+        if (typeof p.mus === "boolean") this.musOn = p.mus;
+      }
+    } catch (e) {}
+  },
+  savePrefs() {
+    try { localStorage.setItem(LS_AUDIO_KEY, JSON.stringify({ sfx: this.sfxOn, mus: this.musOn })); } catch (e) {}
+  },
+
+  init() {
+    if (this.ctx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+      this.master.connect(this.ctx.destination);
+      this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxOn ? 0.8 : 0;
+      this.sfx.connect(this.master);
+      this.mus = this.ctx.createGain(); this.mus.gain.value = this.musOn ? 0.5 : 0;
+      this.mus.connect(this.master);
+    } catch (e) { this.ctx = null; }
+  },
+  resume() { if (this.ctx && this.ctx.state === "suspended") this.ctx.resume(); },
+
+  toggleSfx() {
+    this.sfxOn = !this.sfxOn;
+    this.savePrefs();
+    ensureAudio();
+    if (this.sfx && this.ctx) {
+      this.sfx.gain.setTargetAtTime(this.sfxOn ? 0.8 : 0, this.ctx.currentTime, 0.02);
+    }
+    if (this.sfxOn) this.beep({ f: 660, d: 0.07, w: "square", v: 0.2 });
+    updateAudioBtns();
+  },
+  toggleMus() {
+    this.musOn = !this.musOn;
+    this.savePrefs();
+    ensureAudio();
+    if (this.mus && this.ctx) {
+      this.mus.gain.setTargetAtTime(this.musOn ? 0.5 : 0, this.ctx.currentTime, 0.04);
+    }
+    updateAudioBtns();
+  },
+
+  beep({ f = 440, f2 = null, d = 0.12, w = "square", v = 0.3, a = 0.004, delay = 0, dest = null } = {}) {
+    if (!this.ctx) return;
+    if (!dest && !this.sfxOn) return;
+    const t0 = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = w; o.frequency.setValueAtTime(Math.max(20, f), t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + d);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + a);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+    o.connect(g); g.connect(dest || this.sfx);
+    o.start(t0); o.stop(t0 + d + 0.03);
+  },
+  noise({ d = 0.15, v = 0.25, fq = 900, type = "lowpass", delay = 0, dest = null } = {}) {
+    if (!this.ctx) return;
+    if (!dest && !this.sfxOn) return;
+    const t0 = this.ctx.currentTime + delay;
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * d));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const fl = this.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = fq;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(v, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+    src.connect(fl); fl.connect(g); g.connect(dest || this.sfx);
+    src.start(t0); src.stop(t0 + d + 0.02);
+  },
+
+  swing() { this.noise({ d: 0.07, v: 0.10, fq: 1400, type: "highpass" }); this.beep({ f: 300, f2: 140, d: 0.07, w: "sine", v: 0.10 }); },
+  hit()   { this.beep({ f: 160, f2: 55, d: 0.09, w: "square", v: 0.38 }); this.noise({ d: 0.06, v: 0.28, fq: 420 }); },
+  block() { this.beep({ f: 220, d: 0.08, w: "triangle", v: 0.3 }); this.beep({ f: 540, f2: 500, d: 0.05, w: "square", v: 0.14 }); },
+  jump()  { this.beep({ f: 240, f2: 540, d: 0.14, w: "square", v: 0.16 }); },
+  cast()  { this.beep({ f: 300, f2: 900, d: 0.24, w: "sine", v: 0.22 }); this.beep({ f: 620, f2: 1240, d: 0.2, w: "square", v: 0.10, delay: 0.05 }); },
+  hurt()  { this.beep({ f: 320, f2: 110, d: 0.14, w: "sawtooth", v: 0.26 }); },
+  pick()  { this.beep({ f: 660, d: 0.08, w: "square", v: 0.2 }); this.beep({ f: 990, d: 0.1, w: "square", v: 0.2, delay: 0.08 }); },
+  ko()    { this.beep({ f: 220, f2: 40, d: 0.5, w: "sawtooth", v: 0.4 }); this.noise({ d: 0.3, v: 0.25, fq: 300 }); },
+  win()   { [523, 659, 784, 1046].forEach((f, i) => this.beep({ f, d: 0.16, w: "square", v: 0.22, delay: i * 0.13 })); },
+
+  startMusic(kind) {
+    this.stopMusic();
+    if (!this.ctx) return;
+    const name = kind === "menu" ? "menu" : FIGHT_TRACKS[randi(0, FIGHT_TRACKS.length - 1)];
+    this.pat = SEQ_PATTERNS[name];
+    this.seqStep = 0;
+    this.seqNext = this.ctx.currentTime + 0.06;
+    this.seq = setInterval(() => this.tickSeq(), 70);
+  },
+  stopMusic() {
+    if (this.seq) { clearInterval(this.seq); this.seq = null; }
+  },
+  tickSeq() {
+    if (!this.ctx || !this.pat || !this.musOn) {
+      if (this.ctx) this.seqNext = this.ctx.currentTime + 0.06;
+      return;
+    }
+    const ahead = 0.28, sd = 60 / this.pat.bpm / 2;
+    while (this.seqNext < this.ctx.currentTime + ahead) {
+      const st = this.seqStep % 16;
+      const delay = Math.max(0, this.seqNext - this.ctx.currentTime);
+      const b = this.pat.bass[st];
+      if (b != null) this.beep({ f: this.pat.base * Math.pow(2, b / 12), d: sd * 0.95, w: this.pat.bassWave, v: 0.20, delay, dest: this.mus });
+      const l = this.pat.lead[st];
+      if (l != null) this.beep({ f: this.pat.base * 2 * Math.pow(2, l / 12), d: sd * 0.8, w: this.pat.wave, v: 0.08, delay, dest: this.mus });
+      if (this.pat.hat && st % 2 === 0) this.noise({ d: 0.03, v: 0.045, fq: 6000, type: "highpass", delay, dest: this.mus });
+      this.seqNext += sd; this.seqStep++;
+    }
+  },
+};
+
+/* ------------------- процедурные персонажи и фоны -------------------- */
+const assets = { wall: null, floor: null };
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = clamp((n >> 16) + amt, 0, 255),
+        g = clamp((n >> 8 & 255) + amt, 0, 255),
+        b = clamp((n & 255) + amt, 0, 255);
+  return "rgb(" + r + "," + g + "," + b + ")";
+}
+
+function createProceduralFrames(ch) {
+  const frames = {};
+  for (const st of STATE_KEYS) {
+    const c = document.createElement("canvas");
+    c.width = FRAME; c.height = FRAME;
+    drawGoatPose(c.getContext("2d"), ch, st);
+    frames[st] = c;
+  }
+  return frames;
+}
+
+/* Все позы на холсте 128x128 имеют единую базовую линию контакта с полом GROUND_LINE = 118.
+   В позе "down" (нокаут) тело лежит прямо на линии y = 118 (от y = 96 до y = 118),
+   а в стоячих позах подошвы копыт заканчиваются ровно на y = 118. */
+function drawGoatPose(g, ch, st) {
+  const A = ch.accent;
+  const C = { fur: "#e6d7b8", fur2: "#d4c19a", dark: "#241708", pants: "#4a3423", hoof: "#2e2013", horn: "#f1e3c2", eye: "#140d06" };
+  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+  if (st === "down") {
+    // Лежащий боец: нижний край спины/бока/головы лежит строго на GROUND_LINE (y = 118)
+    r(32, 102, 52, 16, A);          // торс (нижний край 102 + 16 = 118)
+    r(40, 96, 30, 6, shade(A, -40)); // накидка/ремень сверху
+    r(24, 104, 10, 14, C.pants);    // штаны (нижний край 104 + 14 = 118)
+    r(18, 105, 6, 13, C.hoof);      // копыта (нижний край 105 + 13 = 118)
+    r(84, 96, 26, 22, C.fur);       // голова (нижний край 96 + 22 = 118)
+    r(90, 114, 14, 4, C.fur2);      // морда на полу (114 + 4 = 118)
+    r(86, 88, 6, 10, C.horn); r(84, 82, 5, 8, C.horn);
+    r(104, 88, 6, 10, C.horn);
+    r(96, 102, 3, 3, C.eye); r(100, 106, 3, 3, C.eye);
+    return;
+  }
+
+  const bob = st === "walk" ? 2 : 0;
+  const bx = 64, hy = 24 + bob;
+  const hx = bx - 14;
+
+  // Ноги: во всех позах на земле подошва копыт стоит ровно на y = 118 (GROUND_LINE)
+  if (st === "jump") {
+    // Поджатые в прыжке ноги (высота полета задается через f.z в drawFighter)
+    r(bx - 12, 88, 9, 16, C.pants); r(bx + 3, 92, 9, 12, C.pants);
+    r(bx - 13, 102, 11, 6, C.hoof); r(bx + 2, 102, 11, 6, C.hoof);
+  } else if (st === "kick") {
+    r(bx - 10, 92, 9, 20, C.pants); r(bx - 11, 110, 11, 8, C.hoof); // опорная нога: 110 + 8 = 118
+    r(bx + 2, 88, 26, 9, C.pants); r(bx + 26, 87, 10, 10, C.hoof);  // бьющая нога
+  } else if (st === "walk") {
+    r(bx - 14, 92, 9, 20, C.pants); r(bx + 5, 92, 9, 20, C.pants);
+    r(bx - 16, 110, 11, 8, C.hoof); r(bx + 4, 110, 11, 8, C.hoof);   // 110 + 8 = 118
+  } else {
+    r(bx - 11, 92, 9, 20, C.pants); r(bx + 2, 92, 9, 20, C.pants);
+    r(bx - 12, 110, 11, 8, C.hoof); r(bx + 1, 110, 11, 8, C.hoof);   // 110 + 8 = 118
+  }
+
+  // Торс
+  r(bx - 16, 54 + bob, 32, 42, A);
+  r(bx - 16, 84 + bob, 32, 12, shade(A, -35));
+  r(bx - 16, 76 + bob, 32, 5, C.dark);
+  r(bx - 3, 76 + bob, 6, 5, "#c9a86a");
+
+  // Руки
+  if (st === "punch") {
+    r(bx + 10, 58 + bob, 26, 8, C.fur); r(bx + 34, 56 + bob, 9, 10, C.fur2);
+    r(bx - 24, 58 + bob, 10, 9, C.fur);
+  } else if (st === "magic") {
+    r(bx - 22, 44 + bob, 8, 18, C.fur); r(bx + 14, 44 + bob, 8, 18, C.fur);
+  } else if (st === "block") {
+    r(bx - 20, 62 + bob, 40, 10, C.fur2); r(bx - 22, 58 + bob, 44, 6, A);
+  } else {
+    r(bx - 22, 58 + bob, 8, 16, C.fur); r(bx + 14, 58 + bob, 8, 16, C.fur);
+  }
+
+  // Голова
+  r(hx, hy, 28, 28, C.fur);
+  r(hx + 6, hy + 20, 16, 10, C.fur2);
+  r(hx + 9, hy + 26, 10, 3, C.dark);
+  if (st === "hurt") {
+    r(hx + 6, hy + 8, 4, 2, C.eye); r(hx + 8, hy + 6, 2, 6, C.eye);
+    r(hx + 18, hy + 8, 4, 2, C.eye); r(hx + 19, hy + 6, 2, 6, C.eye);
+    r(hx + 10, hy + 24, 8, 4, C.eye);
+  } else {
+    r(hx + 6, hy + 9, 4, 4, C.eye); r(hx + 18, hy + 9, 4, 4, C.eye);
+  }
+
+  // Рога, борода, уши
+  r(hx - 2, hy - 6, 5, 10, C.horn); r(hx - 5, hy - 12, 5, 8, C.horn);
+  r(hx + 25, hy - 6, 5, 10, C.horn); r(hx + 28, hy - 12, 5, 8, C.horn);
+  r(hx + 10, hy + 28, 8, 6, C.horn);
+  r(hx - 5, hy + 8, 5, 7, C.fur2); r(hx + 28, hy + 8, 5, 7, C.fur2);
+
+  // Аксессуары героев
+  switch (ch.deco) {
+    case "cloak": r(bx - 18, 54 + bob, 36, 8, shade(A, -45)); break;
+    case "band": r(hx, hy + 4, 28, 5, "#c23b2e"); break;
+    case "scarf": r(bx - 10, 50 + bob, 20, 6, "#3f8f4f"); r(bx - 12, 54 + bob, 6, 12, "#357a44"); break;
+    case "hat": r(hx - 2, hy - 14, 32, 5, A); r(hx + 6, hy - 30, 16, 18, A); r(hx + 4, hy - 32, 20, 4, shade(A, 25)); break;
+    case "hood": r(hx - 4, hy - 8, 36, 8, A); r(hx - 4, hy, 6, 22, A); r(hx + 26, hy, 6, 22, A); break;
+    case "bow": r(hx + 22, hy - 8, 12, 8, "#ff9ecb"); r(hx + 26, hy - 12, 4, 16, "#ff9ecb"); break;
+  }
+
+  if (st === "magic") {
+    r(bx - 6, hy - 24, 12, 12, "#fff");
+    r(bx - 9, hy - 21, 18, 6, "#fff");
+    r(bx - 4, hy - 20, 8, 8, A);
+  }
+  if (st === "block") {
+    r(bx - 27, 58 + bob, 6, 26, "#7a5a30");
+    r(bx - 28, 60 + bob, 8, 22, "#9a743e");
+  }
+}
+
+function makeFace(ch) {
+  const c = document.createElement("canvas");
+  c.width = 48; c.height = 48;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  const fr = ch.frames && ch.frames.idle;
+  if (fr) g.drawImage(fr, FRAME / 2 - 30, 2, 60, 60, 0, 0, 48, 48);
+  return c;
+}
+
+function drawCharTo(cv2, ch, st) {
+  const g = cv2.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, cv2.width, cv2.height);
+  const fr = ch.frames && ch.frames[st];
+  if (!fr) return;
+  const s = Math.min(cv2.width / FRAME, cv2.height / FRAME);
+  const dw = FRAME * s, dh = FRAME * s;
+  g.drawImage(fr, (cv2.width - dw) / 2, (cv2.height - dh) / 2, dw, dh);
+}
+
+function createProceduralWall() {
+  const c = document.createElement("canvas");
+  c.width = 800; c.height = 240;
+  const g = c.getContext("2d");
+  for (let x = 0, i = 0; x < 800; x += 26, i++) {
+    g.fillStyle = "rgb(" + (86 + (i % 3) * 10) + "," + (58 + (i % 3) * 6) + ",30)";
+    g.fillRect(x, 0, 26, 240);
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x, 0, 2, 240);
+  }
+  g.fillStyle = "#4a3018"; g.fillRect(0, 22, 800, 14); g.fillRect(0, 148, 800, 14);
+  g.fillStyle = "#5a5148"; g.fillRect(0, 196, 800, 44);
+  g.fillStyle = "rgba(0,0,0,.22)";
+  for (let y = 200; y < 240; y += 12)
+    for (let x = ((y / 12) % 2) * 20; x < 800; x += 40) g.fillRect(x, y, 38, 10);
+
+  [120, 616].forEach(wx => {
+    g.fillStyle = "#241708"; g.fillRect(wx, 48, 68, 86);
+    g.fillStyle = "#ffb347"; g.fillRect(wx + 6, 54, 56, 74);
+    g.fillStyle = "#ffd98a"; g.fillRect(wx + 6, 54, 56, 30);
+    g.fillStyle = "#241708"; g.fillRect(wx + 32, 54, 4, 74); g.fillRect(wx + 6, 88, 56, 4);
+  });
+
+  [355, 415].forEach(bx => {
+    g.fillStyle = "#4d2f16"; g.fillRect(bx, 152, 34, 44);
+    g.fillStyle = "#6e4623"; g.fillRect(bx + 3, 152, 28, 44);
+    g.fillStyle = "#241708"; g.fillRect(bx, 160, 34, 4); g.fillRect(bx, 184, 34, 4);
+  });
+  return c;
+}
+
+function createProceduralFloor() {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 128;
+  const g = c.getContext("2d");
+  for (let y = 0, i = 0; y < 128; y += 16, i++) {
+    g.fillStyle = "rgb(" + (107 + (i % 2) * 8) + "," + (74 + (i % 2) * 6) + ",42)";
+    g.fillRect(0, y, 128, 16);
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, y, 128, 2);
+    const off = (i % 2) * 32;
+    g.fillStyle = "rgba(0,0,0,.3)";
+    for (let x = off; x < 128; x += 64) g.fillRect(x, y, 2, 16);
+  }
+  g.fillStyle = "rgba(0,0,0,.18)";
+  [[20, 40], [90, 88], [60, 120], [110, 24]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
+  return c;
+}
+
+function initProceduralAssets() {
+  CHARS.forEach(ch => {
+    ch.frames = createProceduralFrames(ch);
+    ch.face = makeFace(ch);
+  });
+  assets.wall = createProceduralWall();
+  assets.floor = createProceduralFloor();
+}
+
+/* --------------------------- бойцы и буфер ввода -------------------- */
+function makeFighter(ci, isPlayer) {
+  const ch = CHARS[ci];
+  return {
+    ch, ci, isPlayer, demo: false,
+    x: 400, y: 360, z: 0, vz: 0, facing: 1,
+    hp: ch.maxHp, mp: ch.maxMp,
+    state: "idle", stateT: 0, dur: 0, hitAt: 0, animT: rand(0, 5),
+    mx: 0, my: 0, blockHeld: false, comboNext: false, didHit: true, castFired: true,
+    flash: 0, invuln: 0, downT: 0, dead: false, kvx: 0,
+    kos: 0, score: 0,
+    ai: !isPlayer, aiT: rand(0.15, 0.55), wantBlock: 0,
+    bufAct: null, bufT: 0,
+  };
+}
+
+function activeList() {
+  return (G.state === "fight" || G.state === "result") ? G.fighters : G.demo;
+}
+
+function nearestEnemy(f) {
+  let best = null, bd = Infinity;
+  for (const e of activeList()) {
+    if (e === f || e.dead) continue;
+    const d = dist2(f.x, f.y, e.x, e.y);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+
+function moveFighter(f, dt, mul) {
+  if (f.state === "hurt" || f.state === "down" || f.state === "magic" || f.state === "block") return false;
+  let dx = f.mx, dy = f.my;
+  if (!dx && !dy) return false;
+  const len = Math.hypot(dx, dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  const spd = f.ch.speed * 76 * mul;
+  f.x = clamp(f.x + dx * spd * dt, ARENA.left, ARENA.right);
+  f.y = clamp(f.y + dy * spd * 0.85 * dt, ARENA.topY, ARENA.bottomY);
+  if (Math.abs(dx) > 0.12) f.facing = dx > 0 ? 1 : -1;
+  return true;
+}
+
+function tryAttack(f) {
+  if (f.dead) return false;
+  if (f.state === "punch" || f.state === "kick") {
+    f.comboNext = true;
+    return true;
+  }
+  if (f.state !== "idle" && f.state !== "walk" && f.state !== "block" && f.state !== "jump") return false;
+  f.blockHeld = false;
+  f.state = "punch"; f.dur = 0.28; f.stateT = 0.28; f.hitAt = 0.10; f.didHit = false;
+  if (G.state === "fight") Sound.swing();
+  return true;
+}
+
+function startKick(f) {
+  f.state = "kick"; f.dur = 0.32; f.stateT = 0.32; f.hitAt = 0.12; f.didHit = false; f.comboNext = false;
+  if (G.state === "fight") Sound.swing();
+}
+
+function tryJump(f) {
+  if (f.dead || f.z > 0) return false;
+  if (f.state !== "idle" && f.state !== "walk" && f.state !== "block") return false;
+  f.blockHeld = false;
+  f.vz = JUMP_V; f.z = 0.01; f.state = "jump";
+  if (G.state === "fight") Sound.jump();
+  return true;
+}
+
+function tryMagic(f) {
+  if (f.dead || f.mp < SPECIAL_COST) return false;
+  if (f.state !== "idle" && f.state !== "walk" && f.state !== "block") return false;
+  f.blockHeld = false;
+  f.mp -= SPECIAL_COST;
+  f.state = "magic"; f.dur = 0.44; f.stateT = 0.44; f.castFired = false;
+  if (G.state === "fight") Sound.cast();
+  return true;
+}
+
+function fireProjectile(f) {
+  const type = f.ch.projectile;
+  let vy = 0;
+  let best = null, bd = Infinity;
+  for (const e of activeList()) {
+    if (e === f || e.dead) continue;
+    const dx = (e.x - f.x) * f.facing;
+    const dy = e.y - f.y;
+    if (dx > -10 && dx < 450 && Math.abs(dy) < 75) {
+      const d = dx * dx + dy * dy * 4;
+      if (d < bd) { bd = d; best = e; }
+    }
+  }
+  if (best) {
+    const timeToReach = Math.max(0.15, Math.abs(best.x - f.x) / 310);
+    vy = clamp((best.y - f.y) / timeToReach, -95, 95);
+  }
+
+  G.projs.push({
+    x: f.x + f.facing * 32, y: f.y, z: 38,
+    vx: f.facing * 310, vy, own: f, type,
+    life: 1.8, dmg: Math.round(16 * f.ch.power), col: PROJ_COL[type],
+  });
+  burst(f.x + f.facing * 32, f.y, 38, PROJ_COL[type], 6);
+}
+
+const MELEE_DEPTH_Y = 38;
+
+function meleeHit(f) {
+  const kick = f.state === "kick";
+  const reach = kick ? 78 : 70;
+  const dmg = (kick ? 11 : 7) * f.ch.power;
+  for (const e of activeList()) {
+    if (e === f || e.dead || e.invuln > 0 || e.state === "down") continue;
+    const rel = (e.x - f.x) * f.facing;
+    if (rel < -10 || rel > reach) continue;
+    if (Math.abs(e.y - f.y) > MELEE_DEPTH_Y) continue;
+    if (Math.abs(e.z - f.z) > 42) continue;
+    hitFighter(e, dmg, f, { kd: kick && Math.random() < 0.32, push: kick ? 95 : 48 });
+    f.didHit = true;
+    return;
+  }
+}
+
+function hitFighter(e, dmg, from, o) {
+  o = o || {};
+  if (e.dead || e.invuln > 0 || e.state === "down") return false;
+  const front = (from.x - e.x) * e.facing > -12;
+  if (e.state === "block" && front && e.z < 42) {
+    const blocked = Math.max(1, Math.round(dmg * 0.2));
+    e.hp = Math.max(1, e.hp - blocked);
+    e.kvx = (e.x >= from.x ? 1 : -1) * (o.push ? o.push * 0.5 : 20);
+    addFloat(e.x, e.y - 72, "-" + blocked, "#9ecbff");
+    sparks(e.x, e.y - 42, "#cfe3ff", 4);
+    if (G.state === "fight") Sound.block();
+    return true;
+  }
+  dmg = Math.max(1, Math.round(dmg));
+  e.hp -= dmg;
+  e.flash = 0.16;
+  from.score += dmg;
+  addFloat(e.x, e.y - 78, "-" + dmg, e.isPlayer ? "#ff8a7a" : "#ffd98a");
+  sparks(e.x, e.y - 46 - e.z * 0.6, "#ffe9b0", 6);
+  if (G.state === "fight") Sound.hurt();
+  e.kvx = (e.x >= from.x ? 1 : -1) * (o.push || 48);
+  if (e.hp <= 0) doKO(e, from);
+  else if (o.kd) { e.state = "down"; e.downT = 0; e.blockHeld = false; }
+  else { e.state = "hurt"; e.dur = 0.24; e.stateT = 0.24; }
+  return true;
+}
+
+function doKO(e, from) {
+  e.hp = 0; e.dead = true; e.state = "down"; e.downT = 0;
+  e.blockHeld = false; e.comboNext = false;
+  from.kos++; from.score += 100;
+  G.deathOrder.push(e);
+  burst(e.x, e.y, 40, "#ff9c5a", 14);
+  if (G.state === "fight") {
+    Sound.ko();
+    showMsg(t("ko_msg"), 0.9, "#ff9c5a", 34);
+  }
+  checkFightEnd();
+}
+
+function checkFightEnd() {
+  if (G.endT != null || G.state !== "fight") return;
+  const alive = G.fighters.filter(f => !f.dead);
+  if (!G.player.dead && alive.length > 1) return;
+  G.endT = 1.5;
+  if (alive.length === 1) G.winner = alive[0];
+  else if (alive.length) G.winner = alive.slice().sort((a, b) => b.score - a.score)[0];
+  else G.winner = null;
+  for (const f of G.fighters) { f.mx = 0; f.my = 0; f.blockHeld = false; }
+}
+
+function placeOf(f) {
+  if (!f.dead && f.hp > 0) return 1;
+  const i = G.deathOrder.indexOf(f);
+  return i < 0 ? G.fighters.length : G.fighters.length - i;
+}
+
+function playerUpdate(f, dt) {
+  if (G.freeze > 0 || G.endT != null || f.dead) {
+    f.mx = 0; f.my = 0; f.bufAct = null;
+    return;
+  }
+
+  if (Input.pressed.atk)   { Input.pressed.atk = false;   f.bufAct = "atk";   f.bufT = 0.22; }
+  if (Input.pressed.jump)  { Input.pressed.jump = false;  f.bufAct = "jump";  f.bufT = 0.22; }
+  if (Input.pressed.magic) { Input.pressed.magic = false; f.bufAct = "magic"; f.bufT = 0.22; }
+
+  if (f.bufT > 0) {
+    f.bufT -= dt;
+    let ok = false;
+    if (f.bufAct === "atk")   ok = tryAttack(f);
+    if (f.bufAct === "jump")  ok = tryJump(f);
+    if (f.bufAct === "magic") ok = tryMagic(f);
+    if (ok || f.bufT <= 0) f.bufAct = null;
+  }
+
+  const st = f.state;
+  const free = st === "idle" || st === "walk" || st === "block" || st === "jump";
+  f.blockHeld = !!Input.dirs.block && f.z === 0 && (st === "idle" || st === "walk" || st === "block");
+
+  if (free) {
+    if (Math.hypot(Input.stick.x, Input.stick.y) > 0.08) {
+      f.mx = Input.stick.x;
+      f.my = Input.stick.y;
+    } else {
+      let mx = 0, my = 0;
+      if (Input.dirs.left) mx -= 1;
+      if (Input.dirs.right) mx += 1;
+      if (Input.dirs.up) my -= 1;
+      if (Input.dirs.down) my += 1;
+      f.mx = mx; f.my = my;
+    }
+  } else {
+    f.mx = 0; f.my = 0;
+  }
+}
+
+function aiUpdate(f, dt) {
+  if (f.dead || G.endT != null || G.freeze > 0) { f.mx = 0; f.my = 0; return; }
+  const target = nearestEnemy(f);
+  if (!target) { f.mx = 0; f.my = 0; return; }
+  const dx = target.x - f.x, dy = target.y - f.y;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  f.wantBlock = Math.max(0, f.wantBlock - dt);
+  if (f.wantBlock <= 0 && f.state !== "punch" && f.state !== "kick") f.blockHeld = false;
+  f.aiT -= dt;
+  const free = f.state === "idle" || f.state === "walk" || f.state === "block";
+  if (f.aiT <= 0 && free) {
+    f.aiT = rand(0.24, 0.55);
+    const r = Math.random();
+    if (f.wantBlock > 0) {
+      f.blockHeld = true;
+    } else if (f.mp >= SPECIAL_COST && adx > 150 && r < 0.28) {
+      f.facing = dx >= 0 ? 1 : -1;
+      tryMagic(f);
+    } else if (adx < 62 && ady < 32 && r < 0.76) {
+      f.facing = dx >= 0 ? 1 : -1;
+      tryAttack(f);
+      if (Math.random() < 0.45) f.comboNext = true;
+    } else if (adx < 85 && ady < 34 && r < 0.85) {
+      tryJump(f);
+    } else if (r > 0.92) {
+      f.wantBlock = rand(0.25, 0.5);
+      f.blockHeld = true;
+    }
+  }
+  if (f.blockHeld) { f.mx = 0; f.my = 0; return; }
+  if (f.state === "idle" || f.state === "walk") {
+    let mx = 0, my = 0;
+    if (adx > 48) mx = Math.sign(dx);
+    if (ady > 16) my = Math.sign(dy);
+    f.mx = mx; f.my = my;
+    if (mx) f.facing = mx > 0 ? 1 : -1;
+  } else if (f.state === "jump") {
+    f.mx = Math.sign(dx); f.my = Math.sign(dy);
+  } else { f.mx = 0; f.my = 0; }
+}
+
+function resetDemoFighter(f) {
+  f.hp = f.ch.maxHp; f.mp = f.ch.maxMp;
+  f.dead = false; f.state = "idle"; f.stateT = 0; f.downT = 0;
+  f.x = rand(90, 710); f.y = rand(ARENA.topY, ARENA.bottomY);
+  f.z = 0; f.vz = 0; f.invuln = 1; f.flash = 0;
+}
+
+function updateFighter(f, dt) {
+  f.flash = Math.max(0, f.flash - dt);
+  f.invuln = Math.max(0, f.invuln - dt);
+  if (f.kvx) {
+    f.x = clamp(f.x + f.kvx * dt, ARENA.left, ARENA.right);
+    f.kvx *= Math.pow(0.001, dt);
+    if (Math.abs(f.kvx) < 4) f.kvx = 0;
+  }
+  if (f.dead) {
+    f.downT += dt;
+    if (f.demo && f.downT > 1.8) resetDemoFighter(f);
+    return;
+  }
+  f.mp = Math.min(f.ch.maxMp, f.mp + 5 * dt);
+  const s = f.state;
+  if (s === "hurt") {
+    f.stateT -= dt;
+    if (f.stateT <= 0) f.state = "idle";
+  } else if (s === "down") {
+    f.downT += dt;
+    if (f.downT >= 1.05) { f.state = "idle"; f.stateT = 0; f.invuln = 0.9; }
+  } else if (s === "punch" || s === "kick") {
+    if (f.z > 0) {
+      f.z += f.vz * dt;
+      f.vz -= GRAV * dt;
+      if (f.z <= 0) { f.z = 0; f.vz = 0; }
+    }
+    const el = f.dur - f.stateT;
+    if (!f.didHit && el >= f.hitAt) meleeHit(f);
+    f.stateT -= dt;
+    if (f.stateT <= 0) {
+      if (s === "punch" && f.comboNext && f.z === 0) startKick(f);
+      else { f.state = f.z > 0 ? "jump" : "idle"; f.comboNext = false; }
+    }
+  } else if (s === "magic") {
+    const el = f.dur - f.stateT;
+    if (!f.castFired && el >= 0.18) { f.castFired = true; fireProjectile(f); }
+    f.stateT -= dt;
+    if (f.stateT <= 0) f.state = "idle";
+  } else if (s === "jump") {
+    f.z += f.vz * dt;
+    f.vz -= GRAV * dt;
+    moveFighter(f, dt, 0.72);
+    if (f.z <= 0 && f.vz < 0) {
+      f.z = 0; f.vz = 0;
+      f.state = f.blockHeld ? "block" : "idle";
+    }
+  } else if (f.blockHeld && f.z === 0) {
+    f.state = "block";
+  } else {
+    const moving = moveFighter(f, dt, 1);
+    f.state = moving ? "walk" : "idle";
+  }
+  f.animT += dt;
+}
+
+/* ------------- предметы, снаряды и эффекты ------------- */
+const PROJ_COL = { mug: "#c98a3e", wave: "#4fa8e0", note: "#57c06a", orb: "#a06ae0", dart: "#3fae9a", ornament: "#e87fb0" };
+
+function updateItems(dt) {
+  G.spawnT -= dt;
+  if (G.spawnT <= 0 && G.items.length < 2) {
+    G.items.push({ x: rand(90, 710), y: rand(ARENA.topY + 6, ARENA.bottomY - 6), ph: rand(0, 6) });
+    G.spawnT = rand(7, 12);
+  }
+  for (let i = G.items.length - 1; i >= 0; i--) {
+    const it = G.items[i];
+    for (const f of activeList()) {
+      if (f.dead || f.z > 30) continue;
+      if (dist2(f.x, f.y, it.x, it.y) < 34 * 34) {
+        f.hp = Math.min(f.ch.maxHp, f.hp + 35);
+        f.mp = Math.min(f.ch.maxMp, f.mp + 40);
+        f.score += 10;
+        addFloat(it.x, it.y - 62, "+35 HP", "#7fdc8a");
+        addFloat(it.x, it.y - 44, "+40 MP", "#7fb8ff");
+        bubbles(it.x, it.y - 18);
+        if (G.state === "fight") Sound.pick();
+        G.items.splice(i, 1);
+        break;
+      }
+    }
+  }
+}
+
+function updateProjs(dt) {
+  for (let i = G.projs.length - 1; i >= 0; i--) {
+    const p = G.projs[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (Math.random() < 0.45) trail(p);
+    let hit = false;
+    for (const e of activeList()) {
+      if (e === p.own || e.dead || e.invuln > 0 || e.state === "down") continue;
+      if (Math.abs(e.x - p.x) < 36 && Math.abs(e.y - p.y) < 34 && p.z > e.z - 10 && p.z < e.z + 72) {
+        hitFighter(e, p.dmg, p.own, { kd: true, push: 85 });
+        burst(p.x, p.y, p.z, p.col, 10);
+        hit = true;
+        break;
+      }
+    }
+    if (hit || p.life <= 0 || p.x < -40 || p.x > VIEW_W + 40) G.projs.splice(i, 1);
+  }
+}
+
+function addFloat(x, y, text, color) {
+  G.floats.push({ x, y, text, color, t: 0, dur: 0.9 });
+}
+
+function updateFloats(dt) {
+  for (let i = G.floats.length - 1; i >= 0; i--) {
+    const fl = G.floats[i];
+    fl.t += dt; fl.y -= 34 * dt;
+    if (fl.t >= fl.dur) G.floats.splice(i, 1);
+  }
+}
+
+function spawnPart(x, y, z, vx, vy, vz, g, dur, col, s) {
+  if (G.parts.length > 220) G.parts.shift();
+  G.parts.push({ x, y, z, vx, vy, vz, g, dur, col, s, t: 0 });
+}
+
+function sparks(x, y, col, n) {
+  for (let i = 0; i < n; i++)
+    spawnPart(x + rand(-6, 6), y + rand(-4, 4), rand(0, 14), rand(-90, 90), rand(-30, 30), rand(40, 160), 320, rand(0.3, 0.55), col, rand(2, 4));
+}
+
+function burst(x, y, z, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(40, 150);
+    spawnPart(x, y, z, Math.cos(a) * v, Math.sin(a) * v * 0.4, rand(30, 170), 300, rand(0.35, 0.7), col, rand(2, 4));
+  }
+}
+
+function bubbles(x, y) {
+  for (let i = 0; i < 7; i++)
+    spawnPart(x + rand(-10, 10), y + rand(-4, 4), rand(0, 10), rand(-14, 14), 0, rand(40, 90), 0, rand(0.5, 0.8), "#fff4d6", rand(2, 3));
+}
+
+function trail(p) {
+  spawnPart(p.x, p.y, p.z + rand(-6, 6), -p.vx * 0.08, 0, 0, 0, 0.25, p.col, 3);
+}
+
+function updateParts(dt) {
+  for (let i = G.parts.length - 1; i >= 0; i--) {
+    const p = G.parts[i];
+    p.t += dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vz -= p.g * dt; p.z += p.vz * dt;
+    if (p.z < 0) { p.z = 0; p.vz *= -0.4; p.vx *= 0.6; p.vy *= 0.6; }
+    if (p.t >= p.dur) G.parts.splice(i, 1);
+  }
+}
+
+function showMsg(text, dur, color, size) {
+  G.msg = { text, color, size, t: 0, dur };
+}
+
+/* --------------------------- сценарий боя ---------------------------- */
+function spawnFighters(playerIdx) {
+  const order = [playerIdx].concat(CHARS.map((_, i) => i).filter(i => i !== playerIdx));
+  const spots = [[400, 384], [150, 262], [650, 262], [120, 404], [680, 404], [400, 250]];
+  G.fighters = order.map((ci, i) => {
+    const f = makeFighter(ci, i === 0);
+    f.x = spots[i][0]; f.y = spots[i][1];
+    f.facing = f.x < 400 ? 1 : -1;
+    return f;
+  });
+  G.player = G.fighters[0];
+  G.target = null;
+}
+
+function startFight() {
+  spawnFighters(G.selIdx);
+  G.items = []; G.projs = []; G.parts = []; G.floats = [];
+  G.msg = null; G.deathOrder = []; G.winner = null; G.endT = null;
+  G.freeze = 2.8; G.spawnT = rand(4, 7);
+  showScreen(null);
+  ensureAudio();
+}
+
+function finishFight() {
+  G.endT = null;
+  G.freeze = 0;
+  showScreen("result");
+  fillResult();
+  if (G.winner === G.player) Sound.win();
+}
+
+function fillResult() {
+  const p = G.player;
+  if (!p) return;
+  const win = G.winner === p;
+  $("#result-title").textContent = win ? t("result_win") : t("result_lose");
+  $("#result-winner").textContent = G.winner ? t("result_winner", { name: t(G.winner.ch.nameKey) }) : "";
+  $("#result-place").textContent = t("result_place", { n: placeOf(p) });
+  $("#result-kos").textContent = t("result_kos", { n: p.kos });
+  $("#result-score").textContent = t("result_score", { n: Math.round(p.score) });
+}
+
+/* --------------------------- управление и мультитач ----------------- */
+const Input = {
+  dirs: { up: false, down: false, left: false, right: false, block: false },
+  stick: { x: 0, y: 0 },
+  pressed: { atk: false, jump: false, magic: false },
+};
+const KEYMAP = {
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  KeyL: "block", KeyC: "block",
+  KeyJ: "atk", KeyZ: "atk", KeyK: "jump", KeyX: "jump", KeyU: "magic", KeyV: "magic",
+};
+
+addEventListener("keydown", e => {
+  const k = KEYMAP[e.code];
+  if (!k) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k in Input.dirs) Input.dirs[k] = true;
+  else Input.pressed[k] = true;
+});
+addEventListener("keyup", e => {
+  const k = KEYMAP[e.code];
+  if (k && k in Input.dirs) Input.dirs[k] = false;
+});
+addEventListener("blur", () => {
+  for (const k in Input.dirs) Input.dirs[k] = false;
+  Input.stick.x = 0; Input.stick.y = 0;
+});
+
+/* --------------------- круговой стик и мультитач --------------------- */
+const isTouch = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || "ontouchstart" in window;
+let padOn = isTouch;
+
+function updatePad() {
+  document.body.classList.toggle("pad-show", G.state === "fight" && padOn);
+}
+
+function bindTouchControls() {
+  const zone = $("#stick-zone");
+  const base = $("#stick-base");
+  const knob = $("#stick-knob");
+  let stickPointerId = null;
+  const maxR = 44;
+
+  function updateStick(clientX, clientY) {
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+
+    const norm = Math.min(1, dist / maxR);
+    if (norm < 0.16) {
+      Input.stick.x = 0;
+      Input.stick.y = 0;
+    } else {
+      const ang = Math.atan2(dy, dx);
+      Input.stick.x = Math.cos(ang) * norm;
+      Input.stick.y = Math.sin(ang) * norm;
+    }
+  }
+
+  function resetStick() {
+    stickPointerId = null;
+    zone.classList.remove("active");
+    knob.style.transform = "translate3d(0px, 0px, 0px)";
+    Input.stick.x = 0;
+    Input.stick.y = 0;
+  }
+
+  zone.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (stickPointerId !== null) return;
+    stickPointerId = e.pointerId;
+    try { zone.setPointerCapture(e.pointerId); } catch (err) {}
+    zone.classList.add("active");
+    updateStick(e.clientX, e.clientY);
+  });
+
+  zone.addEventListener("pointermove", e => {
+    if (e.pointerId !== stickPointerId) return;
+    e.preventDefault();
+    updateStick(e.clientX, e.clientY);
+  });
+
+  const endStick = e => {
+    if (e.pointerId !== stickPointerId) return;
+    resetStick();
+  };
+  zone.addEventListener("pointerup", endStick);
+  zone.addEventListener("pointercancel", endStick);
+  zone.addEventListener("lostpointercapture", endStick);
+
+  document.querySelectorAll("#m-actions .abtn").forEach(btn => {
+    const act = btn.dataset.act;
+    let activePtr = null;
+
+    btn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      activePtr = e.pointerId;
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      btn.classList.add("pressed");
+      if (act === "block") Input.dirs.block = true;
+      else Input.pressed[act] = true;
+    });
+
+    const releaseBtn = e => {
+      if (activePtr !== null && e.pointerId !== activePtr) return;
+      activePtr = null;
+      btn.classList.remove("pressed");
+      if (act === "block") Input.dirs.block = false;
+    };
+
+    btn.addEventListener("pointerup", releaseBtn);
+    btn.addEventListener("pointercancel", releaseBtn);
+    btn.addEventListener("lostpointercapture", releaseBtn);
+  });
+
+  $("#mobile-controls").addEventListener("contextmenu", e => e.preventDefault());
+}
+
+/* --------------------- выбор бойца ------------------------------------ */
+function rebuildCards() {
+  const wrap = $("#cards");
+  wrap.innerHTML = "";
+  const maxes = { hp: 150, mp: 125, speed: 2.05, power: 1.35 };
+  CHARS.forEach((ch, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "card";
+    const c = document.createElement("canvas");
+    c.width = 84; c.height = 84;
+    drawCharTo(c, ch, "idle");
+    b.appendChild(c);
+    const nm = document.createElement("div"); nm.className = "cname"; nm.textContent = t(ch.nameKey);
+    const rl = document.createElement("div"); rl.className = "crole"; rl.textContent = t(ch.role);
+    b.appendChild(nm); b.appendChild(rl);
+    [["stat_hp", ch.maxHp, "hp"], ["stat_mp", ch.maxMp, "mp"], ["stat_speed", ch.speed, "speed"], ["stat_power", ch.power, "power"]].forEach(([key, val, mk]) => {
+      const row = document.createElement("div"); row.className = "stat";
+      const lb = document.createElement("b"); lb.textContent = t(key);
+      const bar = document.createElement("i");
+      const fill = document.createElement("span"); fill.className = "fill";
+      fill.style.width = Math.round(clamp(val / maxes[mk], 0.08, 1) * 100) + "%";
+      bar.appendChild(fill); row.appendChild(lb); row.appendChild(bar);
+      b.appendChild(row);
+    });
+    b.addEventListener("click", () => {
+      G.selIdx = i;
+      refreshCardSel();
+      Sound.beep({ f: 620, d: 0.06, w: "square", v: 0.14 });
+    });
+    wrap.appendChild(b);
+  });
+  refreshCardSel();
+}
+
+function refreshCardSel() {
+  document.querySelectorAll("#cards .card").forEach((el, i) => el.classList.toggle("sel", i === G.selIdx));
+}
+
+/* --------------------- активация звука -------------------------------- */
+function ensureAudio() {
+  Sound.init();
+  if (!Sound.ctx) return;
+  Sound.resume();
+  const kind = G.state === "fight" ? "fight" : "menu";
+  if (ensureAudio.kind !== kind) { Sound.startMusic(kind); ensureAudio.kind = kind; }
+}
+
+/* --------------------- HUD -------------------------------------------- */
+const HUD = {};
+["p1-face", "p1-name", "p1-hp", "p1-mp", "p2-face", "p2-name", "p2-hp", "p2-mp", "hud-surv", "hud-kos", "hud-score"]
+  .forEach(id => { HUD[id] = document.getElementById(id); });
+
+function drawFaceTo(c, ch) {
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, c.width, c.height);
+  if (ch.face) g.drawImage(ch.face, 0, 0);
+}
+
+function updateHUD() {
+  if (G.state !== "fight" && G.state !== "result") return;
+  const p = G.player;
+  if (!p) return;
+  HUD["p1-name"].textContent = t(p.ch.nameKey);
+  HUD["p1-hp"].style.width = clamp(p.hp / p.ch.maxHp * 100, 0, 100) + "%";
+  HUD["p1-mp"].style.width = clamp(p.mp / p.ch.maxMp * 100, 0, 100) + "%";
+  if (HUD["p1-face"].dataset.ch !== String(p.ci)) {
+    HUD["p1-face"].dataset.ch = String(p.ci);
+    drawFaceTo(HUD["p1-face"], p.ch);
+  }
+  let tgt = (G.target && !G.target.dead && G.target !== p) ? G.target : null;
+  const near = nearestEnemy(p);
+  if (!tgt && near) tgt = near;
+  else if (tgt && near && near !== tgt &&
+           dist2(p.x, p.y, near.x, near.y) < dist2(p.x, p.y, tgt.x, tgt.y) * 0.5) tgt = near;
+  G.target = tgt || G.target;
+  if (G.target) {
+    HUD["p2-name"].textContent = t(G.target.ch.nameKey);
+    HUD["p2-hp"].style.width = clamp(G.target.hp / G.target.ch.maxHp * 100, 0, 100) + "%";
+    HUD["p2-mp"].style.width = clamp(G.target.mp / G.target.ch.maxMp * 100, 0, 100) + "%";
+    if (HUD["p2-face"].dataset.ch !== String(G.target.ci)) {
+      HUD["p2-face"].dataset.ch = String(G.target.ci);
+      drawFaceTo(HUD["p2-face"], G.target.ch);
+    }
+  }
+  const surv = G.fighters.reduce((s, f) => s + (f.dead ? 0 : 1), 0);
+  HUD["hud-surv"].textContent = t("hud_survivors", { n: surv });
+  HUD["hud-kos"].textContent = t("hud_kos", { n: p.kos });
+  HUD["hud-score"].textContent = t("hud_score", { n: Math.round(p.score) });
+}
+
+/* --------------------- демо-потасовка в меню --------------------------- */
+function spawnDemo() {
+  G.demo = CHARS.map((_, ci) => {
+    const f = makeFighter(ci, false);
+    f.demo = true;
+    f.x = rand(120, 680);
+    f.y = rand(ARENA.topY + 14, ARENA.bottomY - 8);
+    f.facing = Math.random() < 0.5 ? 1 : -1;
+    return f;
+  });
+}
+
+/* --------------------- отрисовка --------------------------------------- */
+function drawBackground() {
+  const img = assets.wall;
+  const s = Math.max(VIEW_W / img.width, ARENA.topY / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  ctx.drawImage(img, (VIEW_W - dw) / 2, ARENA.topY - dh, dw, dh);
+  for (let y = ARENA.topY; y < VIEW_H; y += 128)
+    for (let x = 0; x < VIEW_W; x += 128)
+      ctx.drawImage(assets.floor, x, y);
+  if (!drawBackground.grad) {
+    const g = ctx.createLinearGradient(0, ARENA.topY, 0, VIEW_H);
+    g.addColorStop(0, "rgba(0,0,0,.3)");
+    g.addColorStop(0.45, "rgba(0,0,0,0)");
+    drawBackground.grad = g;
+  }
+  ctx.fillStyle = drawBackground.grad;
+  ctx.fillRect(0, ARENA.topY, VIEW_W, VIEW_H - ARENA.topY);
+}
+
+function drawItem(it) {
+  const bob = Math.sin(G.time * 3 + it.ph) * 2.5;
+  ctx.fillStyle = "rgba(0,0,0,.32)";
+  ctx.beginPath(); ctx.ellipse(it.x, it.y, 12, 4.5, 0, 0, 7); ctx.fill();
+  const y = it.y - 16 + bob;
+  ctx.save();
+  ctx.globalAlpha = 0.45 + 0.2 * Math.sin(G.time * 4 + it.ph);
+  ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(it.x, y - 5, 13, 0, 7); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#8a5a1e"; ctx.fillRect(it.x - 7, y - 12, 14, 14);
+  ctx.fillStyle = "#c98a3e"; ctx.fillRect(it.x - 6, y - 11, 12, 12);
+  ctx.fillStyle = "#fff4d6"; ctx.fillRect(it.x - 8, y - 15, 16, 5);
+  ctx.strokeStyle = "#8a5a1e"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(it.x + 8, y - 5, 4, -1.4, 1.4); ctx.stroke();
+}
+
+function starPath(g, r1, r2) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? r2 : r1, a = i * Math.PI / 5 - Math.PI / 2;
+    const px = Math.cos(a) * r, py = Math.sin(a) * r;
+    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+  }
+  g.closePath();
+}
+
+function drawProj(p) {
+  ctx.fillStyle = "rgba(0,0,0,.28)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, 12, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(p.x, p.y - p.z);
+  switch (p.type) {
+    case "mug":
+      ctx.rotate(p.life * 9);
+      ctx.fillStyle = "#8a5a1e"; ctx.fillRect(-7, -7, 13, 13);
+      ctx.fillStyle = p.col; ctx.fillRect(-6, -6, 11, 11);
+      ctx.fillStyle = "#fff4d6"; ctx.fillRect(-7, -10, 13, 4);
+      break;
+    case "wave":
+      ctx.strokeStyle = p.col; ctx.lineWidth = 5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 0, 13, -1.15, 1.15); ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath(); ctx.arc(-4, 0, 13, -0.9, 0.9); ctx.stroke();
+      break;
+    case "note":
+      ctx.fillStyle = p.col;
+      ctx.font = "bold 24px 'Courier New',monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("\u266A", 0, Math.sin(p.life * 12) * 3);
+      break;
+    case "orb":
+      ctx.globalAlpha = 0.35; ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillRect(-2, -2, 3, 3);
+      break;
+    case "dart":
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.fillStyle = p.col; ctx.fillRect(-11, -2, 20, 4);
+      ctx.fillStyle = "#d8f3ec"; ctx.fillRect(7, -3, 6, 6);
+      break;
+    default:
+      ctx.rotate(p.life * 7);
+      ctx.fillStyle = p.col;
+      starPath(ctx, 10, 4); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+const SPRITE = 92;
+const FOOT_OFFSET = Math.round((GROUND_LINE / FRAME) * SPRITE); // = 85 px от верха спрайта до опорной точки копыт
+
+function drawFighter(f) {
+  const st = f.ch.frames[f.state] ? f.state : "idle";
+  const fr = f.ch.frames[st];
+  const bx = Math.round(f.x);
+  const by = Math.round(f.y);
+  const sq = clamp(1 - f.z / 260, 0.45, 1);
+
+  // 1. Тень строго на координате земли (bx, by)
+  const isDown = st === "down" || f.dead;
+  const shadowRx = isDown ? 30 : 20 * sq;
+  const shadowRy = isDown ? 7 : 5.5 * sq;
+  ctx.fillStyle = "rgba(0,0,0,.4)";
+  ctx.beginPath();
+  ctx.ellipse(bx, by, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Визуальный индикатор зоны удара и маркер игрока
+  if (f.isPlayer && !f.dead) {
+    ctx.save();
+    ctx.strokeStyle = (f.state === "punch" || f.state === "kick")
+      ? "rgba(255, 217, 138, 0.65)"
+      : "rgba(255, 217, 138, 0.22)";
+    ctx.lineWidth = 1.5;
+    const reach = f.state === "kick" ? 78 : 70;
+    const hitCenterX = bx + f.facing * (reach * 0.48);
+    ctx.beginPath();
+    ctx.ellipse(hitCenterX, by, reach * 0.52, MELEE_DEPTH_Y * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd98a";
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by + 8); ctx.lineTo(bx + 5, by + 8); ctx.lineTo(bx, by + 13);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  // 3. Опорная линия спрайта (GROUND_LINE) совмещена с центром тени (by)
+  let bob = 0;
+  if (st === "walk") bob = -Math.round(Math.abs(Math.sin(f.animT * 9)) * 2.5);
+  else if (st === "idle") bob = Math.round(Math.sin(f.animT * 3));
+
+  const top = Math.round(by - f.z) - FOOT_OFFSET + 2 + bob;
+
+  ctx.save();
+  ctx.translate(bx, top);
+  if (f.facing < 0) ctx.scale(-1, 1);
+  if (f.dead) ctx.globalAlpha = 0.92;
+  ctx.drawImage(fr, -SPRITE / 2, 0, SPRITE, SPRITE);
+  if (f.flash > 0) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = clamp(f.flash / 0.16, 0, 1) * 0.75;
+    ctx.drawImage(fr, -SPRITE / 2, 0, SPRITE, SPRITE);
+  }
+  ctx.restore();
+}
+
+function drawParts() {
+  for (const p of G.parts) {
+    ctx.globalAlpha = clamp(1 - p.t / p.dur, 0, 1);
+    ctx.fillStyle = p.col;
+    ctx.fillRect(p.x - p.s / 2, p.y - p.z - p.s / 2, p.s, p.s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFloats() {
+  ctx.font = "bold 15px 'Courier New',monospace";
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  for (const fl of G.floats) {
+    ctx.globalAlpha = clamp(1 - fl.t / fl.dur, 0, 1);
+    ctx.lineWidth = 3; ctx.strokeStyle = "#000";
+    ctx.strokeText(fl.text, fl.x, fl.y);
+    ctx.fillStyle = fl.color;
+    ctx.fillText(fl.text, fl.x, fl.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawMsg() {
+  const m = G.msg;
+  if (!m) return;
+  const k = m.t / m.dur;
+  const a = k < 0.12 ? k / 0.12 : k > 0.75 ? Math.max(0, (1 - k) / 0.25) : 1;
+  const pop = 1 + Math.max(0, 1 - m.t / 0.12) * 0.45;
+  ctx.save();
+  ctx.translate(VIEW_W / 2, 188);
+  ctx.scale(pop, pop);
+  ctx.globalAlpha = a;
+  ctx.font = "bold " + m.size + "px 'Courier New',monospace";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 7; ctx.strokeStyle = "#2a1004"; ctx.lineJoin = "round";
+  ctx.strokeText(m.text, 0, 0);
+  ctx.fillStyle = m.color;
+  ctx.fillText(m.text, 0, 0);
+  ctx.restore();
+}
+
+function drawCountdown() {
+  if (G.state !== "fight" || G.freeze <= 0.4) return;
+  const n = Math.ceil(G.freeze - 0.4);
+  const ph = 1 - ((G.freeze - 0.4) % 1);
+  ctx.save();
+  ctx.translate(VIEW_W / 2, 185);
+  ctx.scale(1 + ph * 0.22, 1 + ph * 0.22);
+  ctx.globalAlpha = 0.95;
+  ctx.font = "bold 64px 'Courier New',monospace";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 8; ctx.strokeStyle = "#2a1004"; ctx.lineJoin = "round";
+  ctx.strokeText(String(n), 0, 0);
+  ctx.fillStyle = "#ffd98a";
+  ctx.fillText(String(n), 0, 0);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  drawBackground();
+  for (const it of G.items) drawItem(it);
+  const ents = activeList().concat(G.projs);
+  ents.sort((a, b) => a.y - b.y);
+  for (const e of ents) { if (e.ch) drawFighter(e); else drawProj(e); }
+  drawParts();
+  drawFloats();
+  drawMsg();
+  drawCountdown();
+}
+
+/* --------------------- главный цикл ------------------------------------- */
+function step(rawDt) {
+  const dt = rawDt * GAME_SPEED;
+  G.time += dt;
+  if (G.state === "fight") {
+    if (G.freeze > 0) {
+      const prev = G.freeze;
+      G.freeze -= dt;
+      if (prev > 0.4 && G.freeze <= 0.4) {
+        showMsg(t("fight_go"), 0.9, "#ffd98a", 46);
+        Sound.beep({ f: 330, f2: 780, d: 0.3, w: "square", v: 0.34 });
+      } else if (prev > 0.4 && Math.ceil(prev - 0.4) !== Math.ceil(G.freeze - 0.4)) {
+        Sound.beep({ f: 500, d: 0.09, w: "square", v: 0.2 });
+      }
+    }
+    if (G.endT != null) {
+      G.endT -= dt;
+      if (G.endT <= 0) { finishFight(); return; }
+    }
+    for (const f of G.fighters) {
+      if (f.isPlayer) playerUpdate(f, dt); else aiUpdate(f, dt);
+      updateFighter(f, dt);
+    }
+    updateItems(dt);
+    updateProjs(dt);
+  } else if (G.state !== "result") {
+    for (const f of G.demo) { aiUpdate(f, dt); updateFighter(f, dt); }
+    updateItems(dt);
+    updateProjs(dt);
+  }
+  updateParts(dt);
+  updateFloats(dt);
+  if (G.msg) { G.msg.t += dt; if (G.msg.t >= G.msg.dur) G.msg = null; }
+  updateHUD();
+}
+
+let lastTs = 0;
+function frame(ts) {
+  const dt = clamp((ts - lastTs) / 1000, 0, 0.05);
+  lastTs = ts;
+  step(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* --------------------- кнопки и запуск ---------------------------------- */
+function wireUI() {
+  $("#btn-enter").addEventListener("click", () => {
+    ensureAudio();
+    showScreen("menu");
+  });
+  $("#btn-start").addEventListener("click", () => showScreen("select"));
+  $("#btn-help").addEventListener("click", () => showScreen("help"));
+  $("#btn-help-back").addEventListener("click", () => showScreen("menu"));
+  $("#btn-fight").addEventListener("click", () => startFight());
+  $("#btn-back").addEventListener("click", () => showScreen("menu"));
+  $("#btn-again").addEventListener("click", () => startFight());
+  $("#btn-change").addEventListener("click", () => showScreen("select"));
+  $("#btn-menu").addEventListener("click", () => showScreen("menu"));
+
+  $("#global-lang-btn").addEventListener("click", cycleLang);
+  $("#sfx-btn").addEventListener("click", () => Sound.toggleSfx());
+  $("#mus-btn").addEventListener("click", () => Sound.toggleMus());
+  $("#mobile-toggle").addEventListener("click", () => { padOn = !padOn; updatePad(); });
+  bindTouchControls();
+}
+
+(function boot() {
+  Sound.loadPrefs();
+  initProceduralAssets();
+  wireUI();
+  spawnDemo();
+  updateUI();
+
+  setTimeout(() => {
+    $("#loader-anim").classList.add("hidden");
+    $("#loader-status").classList.add("hidden");
+    $("#btn-enter").classList.remove("hidden");
+  }, 300);
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
+
+
