@@ -89,6 +89,17 @@ function updateUI() {
   document.getElementById('menu-music-btn').textContent = music.getMusOn() ? t('music_on') : t('music_off');
   document.getElementById('toggle-sound-btn').textContent = sound.getSfxOn() ? t('sound_on') : t('sound_off');
 
+  // Game over screen
+  const goEl = document.getElementById('gameover-screen');
+  document.getElementById('restart-btn').textContent = t('result_again');
+  if (goEl && !goEl.classList.contains('hidden') && game.gameOverState) {
+    const go = game.gameOverState;
+    document.getElementById('gameover-title').textContent = go.win ? t('result_win') : t('result_lose');
+    document.getElementById('gameover-stats').textContent = go.win
+      ? `${t('result_winner', { name: getFighterName(go.playerId) })} • ${t('result_kos', { n: go.ko })}`
+      : `${t('result_winner', { name: getFighterName(go.winnerId) })} • ${t('result_kos', { n: go.ko })}`;
+  }
+
   // Перерисовать карточки бойцов при смене языка
   renderRoster();
 }
@@ -258,7 +269,7 @@ function gameLoop() {
   }
 
   // Показать экран game over когда бой закончен
-  if (game.gameOverState && !document.getElementById('gameover-screen').classList.contains('hidden')) {
+  if (game.gameOverState && document.getElementById('gameover-screen').classList.contains('hidden')) {
     const go = game.gameOverState;
     const titleEl = document.getElementById('gameover-title');
     const statsEl = document.getElementById('gameover-stats');
@@ -351,11 +362,21 @@ document.getElementById('start-btn').onclick = () => {
 document.getElementById('restart-btn').onclick = () => {
   sound.init();
   sound.play('block', 0.6);
-  gameOverState = null;
+  game.gameOverState = null;
   document.getElementById('gameover-screen').classList.add('hidden');
-  document.getElementById('select-screen').classList.remove('hidden');
   music.startMusic('menu');
-  renderRoster();
+  game.startGame();
+};
+
+// Кнопка "Начать бой"
+document.getElementById('start-btn').onclick = () => {
+  sound.init();
+  music.init(sound);
+  sound.play('pick', 0.85);
+  game.setSelectedFighter(selectedFighterId);
+  game.startGame();
+  document.getElementById('select-screen').classList.add('hidden');
+  document.getElementById('mobile-controls').classList.remove('hidden');
 };
 
 // ====================================================================

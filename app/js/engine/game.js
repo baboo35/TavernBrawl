@@ -309,10 +309,10 @@ class GameEngine {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffcc33';
     ctx.font = 'bold 13px Courier New';
-    ctx.fillText(`ALIVE: ${aliveCount} / ${this.fighters.length}`, this.canvas.width / 2, 21);
+    ctx.fillText(`${this.i18n.t('hud_survivors', { n: aliveCount })} / ${this.fighters.length}`, this.canvas.width / 2, 21);
     ctx.fillStyle = '#f4e8d1';
     ctx.font = '12px Courier New';
-    ctx.fillText(`KOs: ${this.koCount}  SCORE: ${this.score}`, this.canvas.width / 2, 39);
+    ctx.fillText(`${this.i18n.t('hud_kos', { n: this.koCount })}  ${this.i18n.t('hud_score', { n: this.score })}`, this.canvas.width / 2, 39);
 
     const enemy = (this.lastTarget && this.lastTarget.isAlive)
       ? this.lastTarget
@@ -341,7 +341,8 @@ class GameEngine {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 12px Courier New';
-    ctx.fillText(fighter.charConfig.id.toUpperCase(), barX, y + 11);
+    const name = this.i18n.getFighterName?.(fighter.charConfig.id) || fighter.charConfig.id.toUpperCase();
+    ctx.fillText(name.toUpperCase(), barX, y + 11);
 
     ctx.fillStyle = '#3b0d0d';
     ctx.fillRect(barX, y + 15, 180, 10);
