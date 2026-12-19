@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="be">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#100b07">
+<title>Little Goats: Tavern Brawl</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%}
+body{
+  background:#100b07;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  font-family:"Courier New",monospace;color:#f5ead1;
+  -webkit-user-select:none;user-select:none;touch-action:none;
+}
+#stage{
+  position:relative;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;
+  background:#000;overflow:hidden;box-shadow:0 0 0 2px #000,0 18px 60px rgba(0,0,0,.85);
+}
+#game{display:block;width:100%;height:100%;image-rendering:pixelated}
+.overlay{
+  position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;text-align:center;
+  padding:52px 16px 18px;background:radial-gradient(circle at center,rgba(24,15,8,.88),rgba(10,6,3,.96));
+  overflow-y:auto;
+}
+.hidden{display:none!important}
+.title{font-size:clamp(22px,5vw,46px);letter-spacing:2px;color:#ffd98a;text-shadow:0 3px 0 #5a2e12;line-height:1.15}
+h2{font-size:clamp(18px,3.5vw,30px);letter-spacing:1px;color:#ffd98a;text-shadow:0 2px 0 #5a2e12}
+.subtitle{font-size:clamp(12px,2.2vw,18px);color:#d8c39a;max-width:600px}
+.dim{color:#a8946f;font-size:clamp(11px,1.9vw,15px)}
+.btn{
+  border:0;cursor:pointer;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:#3a2413;background:#ffd98a;padding:12px 28px;font-size:clamp(13px,2.4vw,19px);
+  box-shadow:0 4px 0 #8a5a1e;min-width:170px;
+}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a1e}
+.btn.ghost{background:#4a3320;color:#ffd98a;box-shadow:0 4px 0 #241708}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%;max-width:640px}
+.dots{display:flex;gap:8px;margin:4px 0}
+.dots i{width:12px;height:12px;background:#ffd98a;animation:blink 1s infinite steps(1)}
+.dots i:nth-child(2){animation-delay:.2s}
+.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%{opacity:1}61%,100%{opacity:.15}}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,142px));gap:10px;justify-content:center;width:100%;max-width:920px;padding:4px}
+.card{
+  padding:8px 7px;background:#2a1c10;border:3px solid #6b4a2a;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:5px;color:#f5ead1;
+  transition:transform .08s,border-color .1s;
+}
+.card canvas{width:84px;height:84px;image-rendering:pixelated;background:#191007;border:1px solid #120a04}
+.card .cname{font-size:13px;font-weight:700;color:#ffd98a}
+.card .crole{font-size:10px;color:#c9a86a;letter-spacing:1px;text-transform:uppercase}
+.card.sel{border-color:#ffd98a;background:#3d2914;transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.top-controls{position:fixed;top:8px;right:8px;z-index:45;display:flex;gap:6px}
+.corner{
+  height:34px;min-width:38px;padding:0 8px;border:2px solid #6b4a2a;background:rgba(26,16,8,.92);
+  color:#ffd98a;font-weight:700;font-size:11px;cursor:pointer;
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="800" height="450"></canvas>
+</div>
+
+<!-- Загрузка -->
+<div id="loader" class="overlay">
+  <h1 class="title" data-i18n="title"></h1>
+  <p class="subtitle" data-i18n="subtitle"></p>
+  <div class="dots"><i></i><i></i><i></i></div>
+  <p class="dim" data-i18n="loading_assets"></p>
+  <div style="width:200px;height:6px;background:#191007;border:1px solid #000"><div id="loader-progress" style="width:0%;height:100%;background:#ffd98a;transition:width .2s"></div></div>
+  <button id="btn-enter" class="btn hidden" data-i18n="enter_tavern" type="button"></button>
+  <p class="tip" style="color:#c9a86a;font-size:clamp(11px,1.8vw,14px);max-width:560px;background:rgba(42,28,16,.7);padding:8px 14px;border:1px solid #6b4a2a"></p>
+</div>
+
+<!-- Главное меню -->
+<div id="menu" class="overlay hidden">
+  <h1 class="title" data-i18n="title"></h1>
+  <p class="subtitle" data-i18n="subtitle"></p>
+  <button id="btn-start" class="btn" data-i18n="menu_start" type="button"></button>
+</div>
+
+<!-- Выбор бойца -->
+<div id="select" class="overlay hidden">
+  <h2 data-i18n="select_title"></h2>
+  <div id="cards"></div>
+  <div class="row">
+    <button id="btn-fight" class="btn" data-i18n="select_start" type="button"></button>
+    <button id="btn-back" class="btn ghost" data-i18n="back" type="button"></button>
+  </div>
+</div>
+
+<!-- Результаты -->
+<div id="result" class="overlay hidden">
+  <h1 id="result-title" class="title"></h1>
+  <p id="result-winner" class="subtitle"></p>
+  <div class="row">
+    <button id="btn-again" class="btn" data-i18n="result_again" type="button"></button>
+    <button id="btn-change" class="btn ghost" data-i18n="result_change" type="button"></button>
+    <button id="btn-menu" class="btn ghost" data-i18n="result_menu" type="button"></button>
+  </div>
+</div>
+
+<!-- Панель настроек -->
+<div class="top-controls">
+  <button id="lang-btn" class="corner" type="button"></button>
+</div>
+
+<script src="js/lib/phaser.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/renderer/goat.js"></script>
+<script src="js/entities/fighter.js"></script>
+<script src="js/scenes/PreloadScene.js"></script>
+<script src="js/scenes/MenuScene.js"></script>
+<script src="js/scenes/GameScene.js"></script>
+<script src="js/scenes/ResultScene.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

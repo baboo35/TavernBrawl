@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Phaser Test</title>
+<style>
+* { margin: 0; padding: 0; }
+body { background: #100b07; display: flex; align-items: center; justify-content: center; height: 100vh; }
+#game-wrapper { position: relative; }
+canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="game-wrapper"></div>
+<script src="js/lib/phaser.min.js"></script>
+<script>
+var game = new Phaser.Game({
+  type: Phaser.AUTO,
+  width: 800,
+  height: 450,
+  parent: 'game-wrapper',
+  backgroundColor: '#100b07',
+  scene: {
+    preload: function() {},
+    create: function() {
+      console.log('renderer:', this.renderer.type);
+      
+      // Создаём canvas и рисуем красный квадрат
+      var canvas = document.createElement('canvas');
+      canvas.width = 80;
+      canvas.height = 80;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 80, 80);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '16px Arial';
+      ctx.fillText('RED', 20, 48);
+      
+      // Регистрируем через addCanvas
+      this.textures.addCanvas('red', canvas);
+      console.log('Texture exists:', this.textures.exists('red'));
+      
+      // Создаём спрайт
+      var red = this.add.sprite(300, 220, 'red');
+      red.setOrigin(0.5);
+      red.setScale(2);
+      console.log('Red sprite at', red.x, red.y, 'texture:', red.texture ? red.texture.key : 'N/A');
+      
+      // Зелёный квадрат через graphics
+      this.add.graphics().fillStyle(0x00ff00).fillRect(420, 180, 80, 80);
+      
+      // Текст
+      this.add.text(325, 340, 'RED SPRITE (addCanvas)', { fontSize: '14px', color: '#ffffff' });
+      this.add.text(435, 270, 'GREEN', { fontSize: '14px', color: '#ffffff' });
+      
+      console.log('Test complete!');
+    }
+  }
+});
+</script>
+</body>
+</html>
