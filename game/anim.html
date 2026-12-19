@@ -5,7 +5,7 @@
 <title>Animation Test</title>
 <style>
 * { margin: 0; padding: 0; }
-body { background: #100b07; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; color: #f5ead1; font-family: 'Courier New', monospace; }
+body { background: #1a1a1a; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; color: #f5ead1; font-family: 'Courier New', monospace; }
 #game-wrapper { position: relative; }
 canvas { display: block; }
 #info { margin-top: 10px; text-align: center; }
@@ -26,8 +26,8 @@ canvas { display: block; }
 </div>
 <script src="js/lib/phaser.min.js"></script>
 <script src="js/i18n.js"></script>
-<script src="js/renderer/goat.js"></script>
-<script src="js/entities/fighter.js"></script>
+<script src="js/renderer/layered-fighter.js"></script>
+<script src="js/entities/layered-fighter.js"></script>
 <script>
 loadTranslations('./assets/lang/').then(function() {
   applyLang();
@@ -44,61 +44,26 @@ loadTranslations('./assets/lang/').then(function() {
     width: 800,
     height: 450,
     parent: 'game-wrapper',
-    backgroundColor: '#100b07',
+    backgroundColor: '#d4c5a0',
     scene: {
       preload: function() {
         this.load.json('fighter', './assets/chars/bogdan.json');
       },
       create: function() {
         this.fighterData = this.cache.json.get('fighter');
-        var data = this.fighterData;
-        var states = ['idle', 'walk', 'jump', 'punch', 'kick', 'block', 'magic', 'hurt', 'down'];
-        this.goatTextures = {};
-        this.goatTextures[data.id] = {};
-        for (var i = 0; i < states.length; i++) {
-          var state = states[i];
-          var canvas = document.createElement('canvas');
-          canvas.width = FRAME_SIZE;
-          canvas.height = FRAME_SIZE;
-          drawGoat(canvas.getContext('2d'), data, state, 0, 1);
-          var key = data.id + '_' + state;
-          this.textures.addCanvas(key, canvas);
-          this.goatTextures[data.id][state] = key;
-        }
-        this.fighterX = 400;
-        this.fighterY = 300;
-        this.fighterZ = 0;
-        var texKey = data.id + '_idle';
-        this.sprite = this.add.sprite(this.fighterX, this.fighterY, texKey);
-        this.sprite.setOrigin(0.5, 0.85);
-        this.sprite.setScale(1.5);
-        this.hpBar = this.add.graphics();
-        this.hpBar.fillStyle(0x4ade80, 1);
-        this.hpBar.fillRect(-40, -80, 80, 6);
-        this.hpBar.setDepth(20);
-        this.mpBar = this.add.graphics();
-        this.mpBar.fillStyle(0x3a86ff, 1);
-        this.mpBar.fillRect(-40, -72, 80, 4);
-        this.mpBar.setDepth(20);
-        this.nameText = this.add.text(this.fighterX, -90, 'Bogdan', {
-          fontSize: '14px', fontFamily: 'Courier New', color: '#ffcc33'
-        }).setOrigin(0.5);
-        this.nameText.setDepth(20);
-
-        // Стрелки через createCursorKeys — стандартный способ
+        this.fighter = new LayeredFighter(this, 400, 300, this.fighterData, null);
+        this.stateText = document.getElementById('state-name');
+        console.log('=== Layered Fighter ready!');
+        
+        // Клавиши
         this.cursors = this.input.keyboard.createCursorKeys();
-
-        // Остальные клавиши через addKey — с маленькими буквами
         this.keyW = this.input.keyboard.addKey('w');
         this.keyS = this.input.keyboard.addKey('s');
         this.keyA = this.input.keyboard.addKey('a');
         this.keyD = this.input.keyboard.addKey('d');
         this.keyQ = this.input.keyboard.addKey('q');
         this.keyE = this.input.keyboard.addKey('e');
-        this.keyR = this.input.keyboard.addKey('r');
-        this.keyL = this.input.keyboard.addKey('l');
-
-        // Цифры через событие — addKey не работает с цифрами
+        
         this.input.keyboard.on('keydown', function(event) {
           var code = event.code;
           if (code === 'Digit1') gameState = 'idle';
@@ -111,14 +76,6 @@ loadTranslations('./assets/lang/').then(function() {
           if (code === 'Digit8') gameState = 'hurt';
           if (code === 'Digit0') { fallDir = dir; gameState = 'down'; }
         });
-
-        // Логирование
-        this.input.keyboard.on('keydown', function(event) {
-          console.log('KEYDOWN:', event.code, event.key);
-        });
-
-        this.stateText = document.getElementById('state-name');
-        console.log('=== Animation test ready!');
       },
       update: function(time, delta) {
         // Движение
@@ -130,52 +87,25 @@ loadTranslations('./assets/lang/').then(function() {
         if (this.cursors.down.isDown || this.keyS.isDown) moveY = 2;
         if (this.keyQ.isDown) dir = -1;
         if (this.keyE.isDown) dir = 1;
-        if (this.keyR.isDown) { fallDir = 1; gameState = 'down'; }
-        if (this.keyL.isDown) { fallDir = -1; gameState = 'down'; }
-        if (this.cursors.space.isDown) { gameState = 'idle'; this.fighterZ = 0; this.fighterY = 300; }
-
-        this.fighterX += moveX;
-        this.fighterY += moveY;
-
-        // Анимация
-        animTimer += delta * 0.1;
-
-        // Падение (нокаут)
-        if (gameState === 'down') {
-          fallAngle = Math.min(90, fallAngle + delta * 0.15);
-        } else {
-          fallAngle = Math.max(0, fallAngle - delta * 0.3);
-        }
-        var angleRad = fallAngle * Math.PI / 180;
-
-        var texKey = this.fighterData.id + '_' + gameState;
-        this.sprite.x = this.fighterX;
-        this.sprite.y = this.fighterY - this.fighterZ;
-        this.sprite.setTexture(texKey);
-        this.sprite.setFlipX(dir < 0);
-        this.sprite.setRotation(fallDir * angleRad);
-
-        this.nameText.x = this.sprite.x;
-        this.nameText.y = this.sprite.y - 72;
-        this.hpBar.x = this.sprite.x;
-        this.hpBar.y = this.sprite.y;
-        this.mpBar.x = this.sprite.x;
-        this.mpBar.y = this.sprite.y;
-
-        this.hpBar.clear();
-        this.hpBar.fillStyle(0x4ade80, 1);
-        this.hpBar.fillRect(-40, -80, 80 * 0.8, 6);
-
-        this.mpBar.clear();
-        this.mpBar.fillStyle(0x3a86ff, 1);
-        this.mpBar.fillRect(-40, -72, 80 * 0.6, 4);
-
+        if (this.cursors.space.isDown) { gameState = 'idle'; this.fighter.z = 0; }
+        
+        this.fighter.x += moveX;
+        this.fighter.y += moveY;
+        this.fighter.dir = dir;
+        
+        // Прыжок
         if (gameState === 'jump') {
-          this.fighterZ = 30 + Math.sin(animTimer) * 20;
+          this.fighter.z = 30 + Math.sin(animTimer) * 20;
         } else {
-          this.fighterZ = 0;
+          this.fighter.z = 0;
         }
-
+        animTimer += delta * 0.1;
+        
+        // Состояние
+        this.fighter.setState(gameState);
+        this.fighter.fallDir = fallDir;
+        this.fighter.update(delta);
+        
         this.stateText.textContent = gameState.toUpperCase();
       }
     }

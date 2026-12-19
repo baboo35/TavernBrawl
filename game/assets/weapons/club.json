@@ -1,0 +1,8 @@
+{
+  "id": "club",
+  "nameKey": "weapon_club",
+  "damage": 8,
+  "range": 80,
+  "type": "melee",
+  "draw": "drawClub"
+}

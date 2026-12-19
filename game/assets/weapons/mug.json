@@ -1,0 +1,8 @@
+{
+  "id": "mug",
+  "nameKey": "weapon_mug",
+  "damage": 6,
+  "range": 60,
+  "type": "melee",
+  "draw": "drawMug"
+}
