@@ -253,8 +253,17 @@ class GameEngine {
       ctx.restore();
     } else {
       // Процедурная отрисовка
-      drawGoat(ctx, fighter.charConfig, fighter.state, fighter.animTimer, fighter.dir);
       const drawY = fighter.y - fighter.z - FRAME_SIZE + 8;
+      if (fighter.state === 'down') {
+        // Поворачиваем лежащего козла
+        ctx.save();
+        ctx.translate(fighter.x, fighter.y);
+        ctx.rotate(Math.PI / 2);
+        drawGoat(ctx, fighter.charConfig, fighter.state, fighter.animTimer, fighter.dir);
+        ctx.restore();
+      } else {
+        drawGoat(ctx, fighter.charConfig, fighter.state, fighter.animTimer, fighter.dir);
+      }
       ctx.drawImage(this.getFrameCanvas(fighter.charConfig, fighter.state, fighter.animTimer),
         fighter.x - FRAME_SIZE / 2, drawY);
     }

@@ -184,8 +184,17 @@ class DemoLayer {
 
       const drawW = 86, drawH = 86;
       const drawY = f.y - f.z - drawH + 8;
-      ctx.drawImage(tempCanvas, 0, 0, FRAME_SIZE, FRAME_SIZE,
-        f.x - drawW / 2, drawY, drawW, drawH);
+
+      if (f.state === 'down') {
+        // Поворачиваем лежащего козла вокруг нижней точки
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(tempCanvas, -drawW / 2, -drawH, drawW, drawH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(tempCanvas, f.x - drawW / 2, drawY, drawW, drawH);
+      }
 
       // HP бар над бойцом
       if (f.isAlive) {
