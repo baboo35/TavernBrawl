@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Демо боевика: Козлик в таверне (Phaser 4)</title>
+    <!-- Подключаем Phaser 4.3.0 с Cloudflare CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/4.3.0/phaser.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            background-color: #1e1e24;
+            color: #f4f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-wrapper {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 10px;
+        }
+        #game-container {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            background: #9ca3af;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        #controls-panel {
+            background: #2b2b36;
+            border: 1px solid #3f3f4e;
+            border-radius: 10px;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+        .kbd-btn {
+            background: #3d3d4d;
+            border: 1px solid #57576b;
+            border-bottom-width: 3px;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            transition: transform 0.05s, background 0.15s;
+        }
+        .kbd-btn:hover {
+            background: #4c4c61;
+        }
+        .kbd-btn:active {
+            transform: translateY(2px);
+            border-bottom-width: 1px;
+        }
+        .kbd-btn.active-toggle {
+            background: #2563eb;
+            border-color: #60a5fa;
+        }
+        .status-badge {
+            background: #18181f;
+            color: #fbbf24;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 13px;
+            border: 1px solid #3f3f4e;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div id="game-container"></div>
+
+    <!-- Панель управления и быстрых тестов (можно нажимать и мышкой/тапом, и с клавиатуры) -->
+    <div id="controls-panel">
+        <div class="control-group">
+            <span>Движение: <b>WASD / Стрелки</b></span>
+            <button class="kbd-btn" data-action="jump">[J] Прыжок</button>
+            <button class="kbd-btn" data-action="kick">[K] Карате-кик</button>
+            <button class="kbd-btn" data-action="punch">[L] Панч</button>
+            <button class="kbd-btn" data-action="block">[B] Блок (удерж.)</button>
+        </div>
+        <div class="control-group">
+            <button class="kbd-btn" data-action="anim1">[1] Кружка</button>
+            <button class="kbd-btn" data-action="anim2">[2] Палка</button>
+            <button class="kbd-btn" data-action="anim3">[3] Бросок</button>
+            <button class="kbd-btn" data-action="anim4">[4] Урон</button>
+            <button class="kbd-btn" data-action="anim5">[5] Нокаут</button>
+            <button class="kbd-btn" data-action="anim6">[6] Сброс всех</button>
+            <button class="kbd-btn active-toggle" id="btn-hitboxes" data-action="hitboxes">[H] Хитбоксы: ВКЛ</button>
+        </div>
+        <div class="status-badge" id="state-label">Игрок: IDLE | Манекен: 100 HP</div>
+    </div>
+</div>
+
+<script>
+/**
+ * 1. Запекаем примитивы в текстуры через Graphics.generateTexture()
+ */
+function buildGoatTextures(scene) {
+    if (scene.textures.exists('goat-torso')) return;
+
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const bake = (key, w, h, drawFn) => {
+        g.clear();
+        drawFn(g);
+        g.generateTexture(key, w, h);
+    };
+
+    // Тень на полу
+    bake('goat-shadow', 68, 22, (ctx) => {
+        ctx.fillStyle(0x000000, 0.22);
+        ctx.fillEllipse(34, 11, 64, 18);
+    });
+
+    // Торс козлика
+    bake('goat-torso', 38, 50, (ctx) => {
+        ctx.fillStyle(0xe6dccd, 1);
+        ctx.fillRoundedRect(2, 2, 34, 46, 12);
+        ctx.fillStyle(0x7c3f2c, 1);
+        ctx.fillRoundedRect(4, 10, 30, 32, 8);
+        ctx.fillStyle(0xe6dccd, 1);
+        ctx.fillRect(14, 10, 10, 32);
+    });
+
+    // Голова с рогами и бородкой
+    bake('goat-head', 42, 38, (ctx) => {
+        ctx.fillStyle(0x5c4738, 1);
+        ctx.fillRoundedRect(7, 0, 6, 14, 3);
+        ctx.fillRoundedRect(17, 1, 6, 14, 3);
+        ctx.fillStyle(0xf5efe6, 1);
+        ctx.fillRoundedRect(4, 11, 32, 20, 8);
+        ctx.fillStyle(0xd8cbb8, 1);
+        ctx.fillRoundedRect(1, 14, 8, 5, 2);
+        ctx.fillStyle(0xc9bca9, 1);
+        ctx.fillTriangle(26, 30, 34, 30, 30, 38);
+        ctx.fillStyle(0x1f1f1f, 1);
+        ctx.fillCircle(27, 19, 3);
+    });
+
+    // Рука с копытцем-кулаком (копыто находится в нижней части y: 24..33)
+    bake('goat-arm', 14, 34, (ctx) => {
+        ctx.fillStyle(0xe6dccd, 1);
+        ctx.fillRoundedRect(1, 0, 12, 25, 6);
+        ctx.fillStyle(0x3a2e28, 1);
+        ctx.fillRoundedRect(1, 24, 12, 9, 3);
+    });
+
+    // Нога с копытом (копыто находится в нижней части y: 25..35)
+    bake('goat-leg', 16, 36, (ctx) => {
+        ctx.fillStyle(0xd6cab8, 1);
+        ctx.fillRoundedRect(1, 0, 14, 26, 6);
+        ctx.fillStyle(0x2d231e, 1);
+        ctx.fillRoundedRect(1, 25, 14, 10, 3);
+    });
+
+    // Пивная кружка (origin в ручке)
+    bake('prop-mug', 24, 24, (ctx) => {
+        ctx.lineStyle(3, 0xb8b8b8, 1);
+        ctx.strokeRect(2, 6, 7, 12);
+        ctx.fillStyle(0xd98a2b, 1);
+        ctx.fillRoundedRect(7, 5, 15, 18, 3);
+        ctx.fillStyle(0xffffff, 1);
+        ctx.fillRoundedRect(6, 1, 17, 6, 3);
+    });
+
+    // Деревянная палка / дубинка (origin в рукояти y: 0.88, кончик направлен в -Y)
+    bake('prop-stick', 12, 54, (ctx) => {
+        ctx.fillStyle(0x7c4d25, 1);
+        ctx.fillRoundedRect(1, 0, 10, 54, 4);
+        ctx.fillStyle(0x523116, 1);
+        ctx.fillRect(2, 40, 8, 8);
+    });
+
+    g.destroy();
+}
+
+function stepTowards(current, target, maxDelta) {
+    if (Math.abs(target - current) <= maxDelta) return target;
+    return current + Math.sign(target - current) * maxDelta;
+}
+
+/**
+ * Вычисляет мировой ориентированный прямоугольник (4 угла + AABB) для части спрайта
+ * через getWorldTransformMatrix(), чтобы хитбокс точно сидел на копыте или оружии.
+ */
+function computeSpriteSubBox(sprite, localRect) {
+    const m = sprite.getWorldTransformMatrix();
+    const ox = sprite.displayOriginX;
+    const oy = sprite.displayOriginY;
+
+    const x0 = localRect.x - ox;
+    const y0 = localRect.y - oy;
+    const x1 = x0 + localRect.w;
+    const y1 = y0 + localRect.h;
+
+    const corners = [
+        m.transformPoint(x0, y0),
+        m.transformPoint(x1, y0),
+        m.transformPoint(x1, y1),
+        m.transformPoint(x0, y1)
+    ];
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const c of corners) {
+        if (c.x < minX) minX = c.x;
+        if (c.y < minY) minY = c.y;
+        if (c.x > maxX) maxX = c.x;
+        if (c.y > maxY) maxY = c.y;
+    }
+
+    return {
+        corners,
+        aabb: { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
+    };
+}
+
+/**
+ * Проверка пересечения двух выпуклых четырёхугольников (SAT)
+ */
+function polygonsOverlap(polyA, polyB) {
+    const polys = [polyA, polyB];
+    for (let i = 0; i < polys.length; i++) {
+        const poly = polys[i];
+        for (let j = 0; j < poly.length; j++) {
+            const p1 = poly[j];
+            const p2 = poly[(j + 1) % poly.length];
+            const nx = -(p2.y - p1.y);
+            const ny = p2.x - p1.x;
+
+            let minA = Infinity, maxA = -Infinity;
+            for (const p of polyA) {
+                const proj = nx * p.x + ny * p.y;
+                if (proj < minA) minA = proj;
+                if (proj > maxA) maxA = proj;
+            }
+
+            let minB = Infinity, maxB = -Infinity;
+            for (const p of polyB) {
+                const proj = nx * p.x + ny * p.y;
+                if (proj < minB) minB = proj;
+                if (proj > maxB) maxB = proj;
+            }
+
+            if (maxA < minB || maxB < minA) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function rectToPolygon(r) {
+    return [
+        { x: r.x, y: r.y },
+        { x: r.x + r.w, y: r.y },
+        { x: r.x + r.w, y: r.y + r.h },
+        { x: r.x, y: r.y + r.h }
+    ];
+}
+
+/**
+ * 2. Класс бойца-козлика на базе Container + точные хитбоксы на копытах и оружии
+ */
+class GoatFighter extends Phaser.GameObjects.Container {
+    constructor(scene, x, y, options = {}) {
+        super(scene, x, y);
+        scene.add.existing(this);
+
+        this.isDummy = Boolean(options.isDummy);
+        this.maxHp = options.maxHp || 100;
+        this.hp = this.maxHp;
+
+        this.facing = 1;
+        this.state = 'IDLE'; // IDLE, WALK, JUMP, PUNCH, KICK, THROW, BLOCK, HURT, KO
+        this.isBlocking = false;
+        this.z = 0;          // Высота прыжка над точкой пола (x, y)
+        this.vz = 0;
+        this.vx = 0;         // Горизонтальная скорость (используется для инерции в прыжке)
+        this.vy = 0;         // Скорость по глубине арены
+        this.walkPhase = 0;
+        this.heldItem = null;
+        this.heldKey = null;
+        this.activeTweens = [];
+
+        // Данные активной фазы атаки: { mode: 'HAND'|'WEAPON'|'FOOT', damage, hitTargets }
+        this.activeAttack = null;
+
+        // Тень остаётся на полу в (0, 0) контейнера
+        this.shadow = scene.add.image(0, 0, 'goat-shadow');
+
+        // Внутренний скелет rig — поднимается по -z, наклоняется в атаке и ложится плашмя при нокауте
+        this.rig = scene.add.container(0, 0);
+
+        // Части тела с setOrigin в суставах
+        this.backLeg  = scene.add.image(-6, -32, 'goat-leg').setOrigin(0.5, 0.12);
+        this.backArm  = scene.add.image(-7, -70, 'goat-arm').setOrigin(0.5, 0.14);
+        this.torso    = scene.add.image(0, -54, 'goat-torso').setOrigin(0.5, 0.5);
+        this.head     = scene.add.image(3, -88, 'goat-head').setOrigin(0.45, 0.78);
+        this.frontLeg = scene.add.image(7, -32, 'goat-leg').setOrigin(0.5, 0.12);
+        this.frontArm = scene.add.image(9, -70, 'goat-arm').setOrigin(0.5, 0.14);
+
+        // Слот кисти передней руки
+        this.handSocket = scene.add.container(9, -44);
+
+        this.rig.add([
+            this.backLeg,
+            this.backArm,
+            this.torso,
+            this.head,
+            this.frontLeg,
+            this.frontArm,
+            this.handSocket
+        ]);
+
+        this.add([this.shadow, this.rig]);
+
+        // Надпись над манекеном
+        if (this.isDummy) {
+            this.baseTint = 0xdbeafe;
+            this.applyBaseTint();
+
+            this.dummyLabel = scene.add.text(0, -132, 'МАНЕКЕН (100 HP)', {
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                color: '#1e293b',
+                backgroundColor: '#e2e8f0',
+                padding: { x: 6, y: 2 }
+            }).setOrigin(0.5);
+            this.add(this.dummyLabel);
+        }
+
+        this.syncHandSocket();
+    }
+
+    applyBaseTint() {
+        const parts = [this.torso, this.head, this.frontArm, this.backArm, this.frontLeg, this.backLeg];
+        if (this.baseTint) {
+            parts.forEach(p => p.setTint(this.baseTint));
+        } else {
+            parts.forEach(p => p.clearTint());
+        }
+    }
+
+    updateDummyLabel() {
+        if (!this.dummyLabel) return;
+        const status = this.state === 'KO' ? 'KO!' : `${Math.max(0, this.hp)} HP`;
+        this.dummyLabel.setText(`МАНЕКЕН (${status})`);
+    }
+
+    setStateLabel(newState) {
+        this.state = newState;
+        if (this.scene && this.scene.refreshStatusBadge) {
+            this.scene.refreshStatusBadge();
+        }
+    }
+
+    setFacing(dir) {
+        if (this.state === 'KO' || this.state === 'HURT') return;
+        this.facing = dir >= 0 ? 1 : -1;
+        this.rig.setScale(this.facing, 1);
+    }
+
+    clearBodyTweens() {
+        this.activeTweens.forEach(t => t && t.stop());
+        this.activeTweens = [];
+        this.activeAttack = null;
+    }
+
+    resetPose(keepState = false) {
+        this.clearBodyTweens();
+        this.rig.setPosition(0, -this.z);
+        this.rig.setRotation(0);
+
+        this.torso.setPosition(0, -54).setRotation(0).setScale(1, 1);
+        this.head.setPosition(3, -88).setRotation(0);
+        this.backArm.setPosition(-7, -70).setRotation(0.12);
+        this.frontArm.setPosition(9, -70).setRotation(-0.15);
+        this.backLeg.setPosition(-6, -32).setRotation(0);
+        this.frontLeg.setPosition(7, -32).setRotation(0);
+        if (this.heldItem) {
+            // В спокойной стойке палка держится почти вертикально вверх с лёгким наклоном вперёд (~17°)
+            this.heldItem.setRotation(this.heldKey === 'prop-stick' ? 0.45 : 0);
+        }
+        this.applyBaseTint();
+
+        this.syncHandSocket();
+        if (!keepState) {
+            if (this.isBlocking && this.state !== 'KO' && this.z === 0) {
+                this.enterBlockPose();
+            } else {
+                this.setStateLabel(this.z > 0 ? 'JUMP' : 'IDLE');
+            }
+        }
+    }
+
+    // Привязываем слот кисти к кончику передней руки (локально внутри rig)
+    syncHandSocket() {
+        const armLen = 26;
+        const angle = this.frontArm.rotation + Math.PI / 2;
+        this.handSocket.setPosition(
+            this.frontArm.x + Math.cos(angle) * armLen,
+            this.frontArm.y + Math.sin(angle) * armLen
+        );
+        this.handSocket.setRotation(this.frontArm.rotation);
+    }
+
+    /**
+     * 2.5D Hurtbox (уязвимая зона тела):
+     */
+    getHurtbox() {
+        if (this.state === 'KO') {
+            return {
+                x: this.x - 46,
+                y: this.y - 26,
+                w: 92,
+                h: 26,
+                floorY: this.y,
+                depthTolerance: 22
+            };
+        }
+        return {
+            x: this.x - 22,
+            y: this.y - this.z - 104,
+            w: 44,
+            h: 104,
+            floorY: this.y,
+            depthTolerance: 24
+        };
+    }
+
+    // Взять предмет (кружку или палку)
+    equip(textureKey) {
+        if (this.state === 'KO') return;
+        if (this.heldItem) {
+            this.heldItem.destroy();
+            this.heldItem = null;
+        }
+        const item = this.scene.add.image(0, 0, textureKey);
+        if (textureKey === 'prop-mug') {
+            item.setOrigin(0.15, 0.5);
+        } else {
+            // Палка зажата за нижнюю рукоять (y: 0.88) и в стойке направлена вверх с лёгким наклоном вперёд
+            item.setOrigin(0.5, 0.88);
+            item.setRotation(0.45);
+        }
+        this.handSocket.add(item);
+        this.heldItem = item;
+        this.heldKey = textureKey;
+        this.syncHandSocket();
+
+        if (!this.isBlocking) {
+            this.scene.tweens.add({
+                targets: this.frontArm,
+                rotation: -0.65,
+                duration: 110,
+                yoyo: true,
+                onUpdate: () => this.syncHandSocket()
+            });
+        }
+    }
+
+    // Отцепить предмет в мировые координаты для полёта
+    releaseHeldItem() {
+        if (!this.heldItem) return null;
+        this.syncHandSocket();
+
+        const item = this.heldItem;
+        const matrix = item.getWorldTransformMatrix();
+        const worldPos = matrix.transformPoint(0, 0);
+
+        this.handSocket.remove(item);
+        item.setPosition(worldPos.x, worldPos.y);
+        item.setScale(this.facing, 1);
+        item.setRotation(matrix.rotation);
+        item.setDepth(this.y + 5);
+
+        const thrown = {
+            sprite: item,
+            key: this.heldKey,
+            dir: this.facing,
+            floorY: this.y,
+            z: Math.max(20, this.z + 45),
+            vx: this.facing * 540,
+            vz: 90,
+            damage: this.heldKey === 'prop-stick' ? 30 : 25
+        };
+
+        this.heldItem = null;
+        this.heldKey = null;
+        return thrown;
+    }
+
+    // Поза блока [B]: боксёрская стойка — обе руки подняты перед лицом
+    enterBlockPose() {
+        this.clearBodyTweens();
+        this.setStateLabel('BLOCK');
+
+        this.rig.setPosition(0, -this.z);
+        this.rig.setRotation(-0.06 * this.facing);
+        this.torso.setPosition(-1, -52).setRotation(-0.05).setScale(1, 0.96);
+        this.head.setPosition(0, -83).setRotation(0.06);
+
+        this.backArm.setPosition(6, -68).setRotation(-2.25);
+        this.frontArm.setPosition(3, -66).setRotation(-2.05);
+
+        this.backLeg.setPosition(-8, -32).setRotation(0.18);
+        this.frontLeg.setPosition(8, -32).setRotation(-0.2);
+
+        this.syncHandSocket();
+    }
+
+    setBlock(active) {
+        if (this.state === 'KO') return;
+        this.isBlocking = active;
+        if (active) {
+            if (this.state === 'IDLE' || this.state === 'WALK') {
+                this.enterBlockPose();
+            }
+        } else if (this.state === 'BLOCK') {
+            this.resetPose();
+        }
+    }
+
+    // Прыжок [J] с сохранением текущего импульса движения (vx, vy)
+    jump() {
+        if (this.state === 'KO' || this.state === 'HURT' || this.z > 0) return;
+        this.vz = 560;
+        this.setStateLabel('JUMP');
+        this.backLeg.setRotation(0.35);
+        this.frontLeg.setRotation(-0.45);
+        this.backArm.setRotation(-0.6);
+        this.frontArm.setRotation(-0.8);
+        this.syncHandSocket();
+    }
+
+    /**
+     * Панч [L]:
+     * Когда в руке палка, козлик делает широкий рубящий удар сверху-вперёд:
+     * рука вытягивается вперёд (frontArm.rotation = -1.55 рад), а сама палка
+     * доворачивается по часовой стрелке до +2.85 рад (итоговый мировой угол ≈ +1.64 рад,
+     * то есть конец палки прорубает дугу сверху до горизонтального выпада вперёд!).
+     */
+    punch() {
+        const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
+        if (busyStates.includes(this.state)) return;
+
+        this.resetPose(true);
+        this.setStateLabel('PUNCH');
+
+        const dir = this.facing;
+        const hasWeapon = Boolean(this.heldItem);
+        const isStick = this.heldKey === 'prop-stick';
+        const armTargetAngle = -1.55;
+        const damage = isStick ? 25 : (hasWeapon ? 20 : 15);
+
+        this.activeAttack = {
+            mode: hasWeapon ? 'WEAPON' : 'HAND',
+            damage,
+            hitTargets: new Set()
+        };
+
+        const leanTween = this.scene.tweens.add({
+            targets: this.rig,
+            x: 16 * dir,
+            rotation: 0.34 * dir,
+            duration: 95,
+            yoyo: true,
+            hold: 70,
+            ease: 'Back.Out',
+            onUpdate: () => this.syncHandSocket(),
+            onComplete: () => {
+                this.activeAttack = null;
+                if (this.state === 'PUNCH') this.resetPose();
+            }
+        });
+
+        const frontArmTween = this.scene.tweens.add({
+            targets: this.frontArm,
+            rotation: armTargetAngle,
+            x: 14,
+            duration: 95,
+            yoyo: true,
+            hold: 70,
+            ease: 'Back.Out',
+            onUpdate: () => this.syncHandSocket()
+        });
+
+        // При ударе палка прокручивается по часовой стрелке до +2.85 рад (~163°),
+        // чтобы накрыть широкую рубящую дугу сверху до горизонтального удара вперёд!
+        if (isStick && this.heldItem) {
+            const stickThrustTween = this.scene.tweens.add({
+                targets: this.heldItem,
+                rotation: 2.85,
+                duration: 95,
+                yoyo: true,
+                hold: 70,
+                ease: 'Back.Out'
+            });
+            this.activeTweens.push(stickThrustTween);
+        }
+
+        const backArmTween = this.scene.tweens.add({
+            targets: this.backArm,
+            rotation: 0.85,
+            x: -11,
+            duration: 95,
+            yoyo: true,
+            hold: 70
+        });
+
+        const legTween = this.scene.tweens.add({
+            targets: this.backLeg,
+            rotation: 0.38,
+            duration: 95,
+            yoyo: true,
+            hold: 70
+        });
+
+        this.activeTweens.push(leanTween, frontArmTween, backArmTween, legTween);
+    }
+
+    /**
+     * Карате-кик [K] (маваши-гири / маэ-гири с подачей опорной ноги и таза вперёд):
+     * Копыто опорной ноги (backLeg) остаётся прижатым к полу в x ≈ -6, y ≈ 0,
+     * а само бедро (сустав опорной ноги) и таз подаются вперёд в сторону удара (rotation = +0.36 рад).
+     * Верх корпуса отклоняется назад в противовес (-0.56 рад), а бьющая нога выстреливает
+     * вперёд-вверх (-1.72 рад) в глубокий шпагат, увеличивая дальность удара.
+     */
+    kick() {
+        const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
+        if (busyStates.includes(this.state)) return;
+
+        this.resetPose(true);
+        this.setStateLabel('KICK');
+
+        this.activeAttack = {
+            mode: 'FOOT',
+            damage: 20,
+            hitTargets: new Set()
+        };
+
+        // Опорная нога наклоняется вперёд в сторону удара (+0.36 рад):
+        // бедро подаётся вперёд (x: 5, y: -29.5), а копыто (длина ~31.7px) остаётся стоять на полу (x ≈ -6, y ≈ 0)
+        const supportLeg = this.scene.tweens.add({
+            targets: this.backLeg,
+            x: 5,
+            y: -29.5,
+            rotation: 0.36,
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Cubic.Out'
+        });
+
+        // Торс опирается на подавшийся вперёд таз и отклоняется назад в противовес (-0.56 рад)
+        const torsoKick = this.scene.tweens.add({
+            targets: this.torso,
+            x: -6,
+            y: -47,
+            rotation: -0.56,
+            scaleX: 0.84, // Разворот корпуса в профиль как в маваши/маэ-гири
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Cubic.Out',
+            onComplete: () => {
+                this.activeAttack = null;
+                if (this.state === 'KICK') this.resetPose();
+            }
+        });
+
+        // Голова следует за отклонением торса, но взгляд устремлён вперёд на цель
+        const headKick = this.scene.tweens.add({
+            targets: this.head,
+            x: -22,
+            y: -74,
+            rotation: -0.22,
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Cubic.Out'
+        });
+
+        // Бьющая нога выходит из выдвинутого вперёд таза и вытягивается в маваши/маэ-гири (-1.72 рад)
+        const kickLeg = this.scene.tweens.add({
+            targets: this.frontLeg,
+            x: 13,
+            y: -34,
+            rotation: -1.72,
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Back.Out'
+        });
+
+        // Руки синхронно сдвигаются к отклонившемуся плечу в защитную стойку
+        const frontArmKick = this.scene.tweens.add({
+            targets: this.frontArm,
+            x: -3,
+            y: -64,
+            rotation: -1.65,
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Cubic.Out',
+            onUpdate: () => this.syncHandSocket()
+        });
+
+        const backArmKick = this.scene.tweens.add({
+            targets: this.backArm,
+            x: -16,
+            y: -60,
+            rotation: -1.35,
+            duration: 110,
+            yoyo: true,
+            hold: 95,
+            ease: 'Cubic.Out'
+        });
+
+        this.activeTweens.push(supportLeg, torsoKick, headKick, kickLeg, frontArmKick, backArmKick);
+    }
+
+    /**
+     * Вычисляет реальный мировой хитбокс атаки по трансформации:
+     * - копыта руки (если без оружия),
+     * - спрайта оружия (кружка или палка),
+     * - копыта бьющей ноги.
+     */
+    getActiveHitArea() {
+        if (!this.activeAttack) return null;
+
+        let targetSprite = null;
+        let localRect = null;
+
+        if (this.activeAttack.mode === 'FOOT') {
+            targetSprite = this.frontLeg;
+            // Текстура goat-leg: 16x36, копыто занимает нижнюю часть y: 23..36
+            localRect = { x: 0, y: 23, w: 16, h: 13 };
+        } else if (this.activeAttack.mode === 'WEAPON' && this.heldItem) {
+            targetSprite = this.heldItem;
+            // Весь спрайт экипированного оружия (кружка 24x24 или палка 12x54)
+            localRect = {
+                x: 0,
+                y: 0,
+                w: this.heldItem.width,
+                h: this.heldItem.height
+            };
+        } else {
+            targetSprite = this.frontArm;
+            // Текстура goat-arm: 14x34, копыто-кулак занимает нижнюю часть y: 22..34
+            localRect = { x: 0, y: 22, w: 14, h: 12 };
+        }
+
+        const box = computeSpriteSubBox(targetSprite, localRect);
+
+        return {
+            corners: box.corners,
+            aabb: box.aabb,
+            floorY: this.y,
+            damage: this.activeAttack.damage,
+            mode: this.activeAttack.mode,
+            hitTargets: this.activeAttack.hitTargets
+        };
+    }
+
+    // Бросок предмета из руки [3]
+    throwItem(onReleaseCallback) {
+        const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
+        if (busyStates.includes(this.state)) return;
+
+        if (!this.heldItem) {
+            this.equip('prop-mug');
+        }
+
+        this.resetPose(true);
+        this.setStateLabel('THROW');
+
+        const windup = this.scene.tweens.add({
+            targets: this.frontArm,
+            rotation: 0.95,
+            duration: 110,
+            onUpdate: () => this.syncHandSocket(),
+            onComplete: () => {
+                const release = this.scene.tweens.add({
+                    targets: this.frontArm,
+                    rotation: -1.25,
+                    duration: 85,
+                    onUpdate: () => this.syncHandSocket(),
+                    onComplete: () => {
+                        const proj = this.releaseHeldItem();
+                        if (proj && onReleaseCallback) onReleaseCallback(proj);
+                        this.scene.time.delayedCall(120, () => {
+                            if (this.state === 'THROW') this.resetPose();
+                        });
+                    }
+                });
+                this.activeTweens.push(release);
+            }
+        });
+        this.activeTweens.push(windup);
+    }
+
+    // Получение урона [4] или от удара противника (с учётом блока)
+    takeHit(damage = 15, knockbackDir = -this.facing) {
+        if (this.state === 'KO') return { blocked: false, actualDamage: 0 };
+
+        // Проверяем, перекрывает ли блок атаку спереди
+        const facingAttacker = (knockbackDir < 0 && this.facing === 1) || (knockbackDir > 0 && this.facing === -1);
+        const blocked = this.state === 'BLOCK' && facingAttacker;
+
+        const actualDamage = blocked ? Math.max(2, Math.round(damage * 0.2)) : damage;
+
+        if (this.isDummy) {
+            this.hp = Math.max(0, this.hp - actualDamage);
+            this.updateDummyLabel();
+            if (this.hp <= 0) {
+                this.knockOut(knockbackDir);
+                return { blocked, actualDamage };
+            }
+        }
+
+        if (blocked) {
+            const pushX = knockbackDir * 7;
+            if (this.scene && this.scene.arenaBounds) {
+                this.x = Phaser.Math.Clamp(this.x + pushX, this.scene.arenaBounds.left, this.scene.arenaBounds.right);
+            }
+            const parts = [this.frontArm, this.backArm, this.torso];
+            parts.forEach(p => p.setTint(0x60a5fa));
+            this.scene.tweens.add({
+                targets: this.rig,
+                x: knockbackDir * 6,
+                duration: 70,
+                yoyo: true,
+                onComplete: () => this.applyBaseTint()
+            });
+            return { blocked: true, actualDamage };
+        }
+
+        this.resetPose(true);
+        this.setStateLabel('HURT');
+
+        const parts = [this.torso, this.head, this.frontArm, this.backArm, this.frontLeg, this.backLeg];
+        parts.forEach(p => p.setTint(0xff5252));
+
+        const pushX = knockbackDir * 14;
+        if (this.scene && this.scene.arenaBounds) {
+            this.x = Phaser.Math.Clamp(this.x + pushX, this.scene.arenaBounds.left, this.scene.arenaBounds.right);
+        }
+
+        const t = this.scene.tweens.add({
+            targets: this.rig,
+            x: knockbackDir * 12,
+            rotation: knockbackDir * 0.28,
+            duration: 90,
+            yoyo: true,
+            repeat: 1,
+            onComplete: () => {
+                this.applyBaseTint();
+                if (this.state === 'HURT') this.resetPose();
+            }
+        });
+        this.activeTweens.push(t);
+        return { blocked: false, actualDamage };
+    }
+
+    // Нокаут плашмя на пол [5]
+    knockOut(fallDir = -this.facing) {
+        if (this.state === 'KO') return;
+        this.isBlocking = false;
+        this.vx = 0;
+        this.vy = 0;
+        this.resetPose(true);
+        this.setStateLabel('KO');
+
+        if (this.isDummy) {
+            this.hp = 0;
+            this.updateDummyLabel();
+        }
+
+        const rot = fallDir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+        const t = this.scene.tweens.add({
+            targets: this.rig,
+            y: -12,
+            rotation: rot,
+            duration: 280,
+            ease: 'Bounce.Out'
+        });
+        this.activeTweens.push(t);
+    }
+
+    // Подъём после нокаута / сброс позы [6]
+    recover() {
+        this.z = 0;
+        this.vz = 0;
+        this.vx = 0;
+        this.vy = 0;
+        if (this.isDummy) {
+            this.hp = this.maxHp;
+            this.updateDummyLabel();
+        }
+        this.resetPose(false);
+        this.rig.setScale(this.facing * 1.12, 0.88);
+        this.scene.tweens.add({
+            targets: this.rig,
+            scaleX: this.facing,
+            scaleY: 1,
+            duration: 160,
+            ease: 'Back.Out'
+        });
+    }
+
+    // Покадровое обновление физики прыжка (с инерцией и air-control), блока и походки
+    updateFighter(dt, moveX, moveY, bounds) {
+        const wasAirborne = this.z > 0 || this.vz !== 0;
+
+        if (wasAirborne) {
+            this.z += this.vz * dt;
+            this.vz -= 1480 * dt;
+            if (this.z <= 0) {
+                this.z = 0;
+                this.vz = 0;
+                this.vx = 0;
+                this.vy = 0;
+                if (this.state === 'JUMP') {
+                    this.resetPose();
+                }
+            }
+        }
+
+        const shadowScale = Phaser.Math.Clamp(1 - this.z / 320, 0.55, 1);
+        this.shadow.setScale(shadowScale, shadowScale);
+
+        if (this.state === 'KO') {
+            this.setDepth(this.y);
+            return;
+        }
+
+        const speedX = 270;
+        const speedY = 185;
+        const isAirborne = this.z > 0;
+        // На земле удары, блок и получение урона фиксируют ноги (бей или беги — без скольжения на коньках)
+        const lockedOnGround = ['BLOCK', 'HURT', 'PUNCH', 'KICK', 'THROW'].includes(this.state);
+        const canSteer = isAirborne
+            ? (this.state !== 'HURT' && this.state !== 'BLOCK')
+            : !lockedOnGround;
+        const hasInput = canSteer && (moveX !== 0 || moveY !== 0);
+
+        if (isAirborne) {
+            // В воздухе сохраняется инерция прыжка (vx, vy) при отжатии клавиш,
+            // но при зажатии клавиш движения можно плавно подруливать и менять направление в полёте
+            if (hasInput) {
+                const len = Math.hypot(moveX, moveY) || 1;
+                const targetVx = (moveX / len) * speedX;
+                const targetVy = (moveY / len) * speedY;
+                const airAccel = 950; // Управляемость в воздухе
+
+                this.vx = stepTowards(this.vx, targetVx, airAccel * dt);
+                this.vy = stepTowards(this.vy, targetVy, airAccel * 0.7 * dt);
+
+                if (moveX !== 0 && this.state !== 'PUNCH' && this.state !== 'KICK' && this.state !== 'THROW') {
+                    this.setFacing(moveX);
+                }
+            }
+            // Если клавиши отжаты — vx и vy не обнуляются, козлик продолжает лететь по дуге до земли!
+        } else {
+            // На земле движение разрешено только когда боец не в атаке, блоке или стане
+            if (hasInput) {
+                const len = Math.hypot(moveX, moveY) || 1;
+                this.vx = (moveX / len) * speedX;
+                this.vy = (moveY / len) * speedY;
+
+                if (moveX !== 0) {
+                    this.setFacing(moveX);
+                }
+            } else {
+                this.vx = 0;
+                this.vy = 0;
+            }
+        }
+
+        if (this.vx !== 0 || this.vy !== 0) {
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+        }
+
+        // Гасим горизонтальную скорость при упирании в края арены
+        if (this.x <= bounds.left && this.vx < 0) {
+            this.x = bounds.left;
+            this.vx = 0;
+        } else if (this.x >= bounds.right && this.vx > 0) {
+            this.x = bounds.right;
+            this.vx = 0;
+        }
+
+        if (this.y <= bounds.top && this.vy < 0) {
+            this.y = bounds.top;
+            this.vy = 0;
+        } else if (this.y >= bounds.bottom && this.vy > 0) {
+            this.y = bounds.bottom;
+            this.vy = 0;
+        }
+
+        this.setDepth(this.y);
+
+        const isMovingOnGround = !isAirborne && hasInput;
+        if (!isAirborne && (this.state === 'IDLE' || this.state === 'WALK')) {
+            if (isMovingOnGround) {
+                if (this.state !== 'WALK') this.setStateLabel('WALK');
+                this.walkPhase += dt * 15;
+                const swing = Math.sin(this.walkPhase) * 0.55;
+                const bob = Math.abs(Math.cos(this.walkPhase)) * 4;
+
+                this.frontLeg.setRotation(swing);
+                this.backLeg.setRotation(-swing);
+                this.frontArm.setRotation(-swing * 0.65);
+                this.backArm.setRotation(swing * 0.65);
+                this.rig.y = -bob;
+                this.syncHandSocket();
+            } else if (this.state === 'WALK') {
+                this.resetPose();
+            }
+        } else {
+            this.rig.y = -this.z;
+        }
+    }
+}
+
+/**
+ * 3. Сцена тестовой арены с манекеном и хитбоксами на копытах / оружии
+ */
+class ArenaTestScene extends Phaser.Scene {
+    constructor() {
+        super('ArenaTestScene');
+        this.projectiles = [];
+        this.showHitboxes = true;
+    }
+
+    create() {
+        const W = this.scale.width;
+        const H = this.scale.height;
+        const wallHeight = Math.round(H / 3);
+        const floorHeight = H - wallHeight;
+
+        buildGoatTextures(this);
+
+        // Верхняя 1/3 экрана: серая стена
+        this.add.rectangle(0, 0, W, wallHeight, 0x8f96a3).setOrigin(0, 0).setDepth(0);
+        this.add.rectangle(0, wallHeight - 6, W, 6, 0x6b7280).setOrigin(0, 0).setDepth(1);
+
+        // Нижние 2/3 экрана: простой белый пол арены
+        this.add.rectangle(0, wallHeight, W, floorHeight, 0xfafafa).setOrigin(0, 0).setDepth(0);
+
+        // Разметка пола для ориентира по глубине Y
+        const grid = this.add.graphics().setDepth(1);
+        grid.lineStyle(1, 0xe5e7eb, 1);
+        for (let y = wallHeight + 45; y < H; y += 45) {
+            grid.moveTo(0, y);
+            grid.lineTo(W, y);
+        }
+        grid.strokePath();
+
+        this.arenaBounds = {
+            left: 44,
+            right: W - 44,
+            top: wallHeight + 14,
+            bottom: H - 20
+        };
+
+        const centerY = wallHeight + floorHeight * 0.55;
+
+        // Игрок (слева) — стартует без оружия, чтобы сразу было видно хитбокс на копыте руки
+        this.goat = new GoatFighter(this, W * 0.36, centerY);
+
+        // Второй козлик-манекен (справа)
+        this.dummy = new GoatFighter(this, W * 0.62, centerY, {
+            isDummy: true,
+            maxHp: 100
+        });
+        this.dummy.setFacing(-1);
+
+        // Слой отладочной отрисовки хитбоксов поверх персонажей
+        this.debugGraphics = this.add.graphics().setDepth(9999);
+
+        // Клавиатура
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.keys = this.input.keyboard.addKeys({
+            W: Phaser.Input.Keyboard.KeyCodes.W,
+            A: Phaser.Input.Keyboard.KeyCodes.A,
+            S: Phaser.Input.Keyboard.KeyCodes.S,
+            D: Phaser.Input.Keyboard.KeyCodes.D,
+            J: Phaser.Input.Keyboard.KeyCodes.J,
+            K: Phaser.Input.Keyboard.KeyCodes.K,
+            L: Phaser.Input.Keyboard.KeyCodes.L,
+            B: Phaser.Input.Keyboard.KeyCodes.B,
+            H: Phaser.Input.Keyboard.KeyCodes.H,
+            ONE: Phaser.Input.Keyboard.KeyCodes.ONE,
+            TWO: Phaser.Input.Keyboard.KeyCodes.TWO,
+            THREE: Phaser.Input.Keyboard.KeyCodes.THREE,
+            FOUR: Phaser.Input.Keyboard.KeyCodes.FOUR,
+            FIVE: Phaser.Input.Keyboard.KeyCodes.FIVE,
+            SIX: Phaser.Input.Keyboard.KeyCodes.SIX
+        });
+
+        this.keys.J.on('down', () => this.goat.jump());
+        this.keys.K.on('down', () => this.goat.kick());
+        this.keys.L.on('down', () => this.goat.punch());
+        this.keys.B.on('down', () => this.goat.setBlock(true));
+        this.keys.B.on('up', () => this.goat.setBlock(false));
+        this.keys.H.on('down', () => this.toggleHitboxes());
+
+        this.keys.ONE.on('down', () => this.goat.equip('prop-mug'));
+        this.keys.TWO.on('down', () => this.goat.equip('prop-stick'));
+        this.keys.THREE.on('down', () => this.triggerThrow());
+        this.keys.FOUR.on('down', () => this.goat.takeHit(15, -this.goat.facing));
+        this.keys.FIVE.on('down', () => this.goat.knockOut(-this.goat.facing));
+        this.keys.SIX.on('down', () => this.resetAll());
+
+        // Кнопки на панели управления
+        document.querySelectorAll('[data-action]').forEach((btn) => {
+            const act = btn.getAttribute('data-action');
+            if (act === 'block') {
+                btn.addEventListener('pointerdown', () => this.goat.setBlock(true));
+                btn.addEventListener('pointerup', () => this.goat.setBlock(false));
+                btn.addEventListener('pointerleave', () => this.goat.setBlock(false));
+                return;
+            }
+            btn.addEventListener('click', () => {
+                if (act === 'jump') this.goat.jump();
+                if (act === 'kick') this.goat.kick();
+                if (act === 'punch') this.goat.punch();
+                if (act === 'anim1') this.goat.equip('prop-mug');
+                if (act === 'anim2') this.goat.equip('prop-stick');
+                if (act === 'anim3') this.triggerThrow();
+                if (act === 'anim4') this.goat.takeHit(15, -this.goat.facing);
+                if (act === 'anim5') this.goat.knockOut(-this.goat.facing);
+                if (act === 'anim6') this.resetAll();
+                if (act === 'hitboxes') this.toggleHitboxes();
+            });
+        });
+
+        this.refreshStatusBadge();
+    }
+
+    refreshStatusBadge() {
+        const el = document.getElementById('state-label');
+        if (!el || !this.goat || !this.dummy) return;
+        const dummyTxt = this.dummy.state === 'KO' ? 'KO' : `${this.dummy.hp} HP`;
+        el.textContent = `Игрок: ${this.goat.state} | Манекен: ${dummyTxt}`;
+    }
+
+    toggleHitboxes() {
+        this.showHitboxes = !this.showHitboxes;
+        const btn = document.getElementById('btn-hitboxes');
+        if (btn) {
+            btn.textContent = `[H] Хитбоксы: ${this.showHitboxes ? 'ВКЛ' : 'ВЫКЛ'}`;
+            btn.classList.toggle('active-toggle', this.showHitboxes);
+        }
+    }
+
+    resetAll() {
+        const W = this.scale.width;
+        const H = this.scale.height;
+        const wallHeight = Math.round(H / 3);
+        const centerY = wallHeight + (H - wallHeight) * 0.55;
+
+        this.goat.isBlocking = false;
+        this.goat.recover();
+        this.dummy.setPosition(W * 0.62, centerY);
+        this.dummy.setFacing(-1);
+        this.dummy.recover();
+        this.refreshStatusBadge();
+    }
+
+    triggerThrow() {
+        this.goat.throwItem((proj) => {
+            this.projectiles.push(proj);
+        });
+    }
+
+    spawnDamagePopup(x, y, text, color = '#ef4444') {
+        const label = this.add.text(x, y, text, {
+            fontSize: '18px',
+            fontStyle: 'bold',
+            fontFamily: 'monospace',
+            color,
+            stroke: '#ffffff',
+            strokeThickness: 3
+        }).setOrigin(0.5).setDepth(10000);
+
+        this.tweens.add({
+            targets: label,
+            y: y - 36,
+            alpha: 0,
+            duration: 550,
+            ease: 'Cubic.Out',
+            onComplete: () => label.destroy()
+        });
+    }
+
+    // Проверка попадания копытом руки, копытом ноги или оружием по hurtbox манекена
+    checkMeleeCombat() {
+        const hitArea = this.goat.getActiveHitArea();
+        if (!hitArea || this.dummy.state === 'KO') return;
+        if (hitArea.hitTargets.has(this.dummy)) return;
+
+        const targetHurt = this.dummy.getHurtbox();
+
+        // 1. Проверка глубины (ось Y на полу)
+        const depthDiff = Math.abs(hitArea.floorY - targetHurt.floorY);
+        if (depthDiff > targetHurt.depthTolerance) return;
+
+        // 2. Точная проверка пересечения ориентированного прямоугольника копыта/оружия с телом
+        if (polygonsOverlap(hitArea.corners, rectToPolygon(targetHurt))) {
+            hitArea.hitTargets.add(this.dummy);
+            const res = this.dummy.takeHit(hitArea.damage, this.goat.facing);
+            const popupText = res.blocked ? `БЛОК (-${res.actualDamage})` : `-${res.actualDamage}`;
+            const popupColor = res.blocked ? '#2563eb' : '#ef4444';
+            this.spawnDamagePopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, popupText, popupColor);
+            this.refreshStatusBadge();
+        }
+    }
+
+    // Отрисовка отладочных хитбоксов (hurtbox + реальный OBB копыта/оружия)
+    drawDebugHitboxes() {
+        this.debugGraphics.clear();
+        if (!this.showHitboxes) return;
+
+        const fighters = [this.goat, this.dummy];
+        for (const f of fighters) {
+            const hb = f.getHurtbox();
+
+            // Допуск глубины на полу (синий овал вокруг тени)
+            this.debugGraphics.lineStyle(1.5, 0x3b82f6, 0.55);
+            this.debugGraphics.strokeEllipse(f.x, f.y, 70, hb.depthTolerance * 2);
+
+            // Hurtbox тела (зелёный — обычный, синий — в блоке)
+            const hbColor = f.state === 'BLOCK' ? 0x2563eb : 0x16a34a;
+            this.debugGraphics.lineStyle(2, hbColor, 0.9);
+            this.debugGraphics.fillStyle(hbColor, 0.12);
+            this.debugGraphics.fillRect(hb.x, hb.y, hb.w, hb.h);
+            this.debugGraphics.strokeRect(hb.x, hb.y, hb.w, hb.h);
+
+            // Реальный хитбокс атаки прямо на копыте руки, копыте ноги или спрайте оружия
+            const hitArea = f.getActiveHitArea();
+            if (hitArea) {
+                this.debugGraphics.lineStyle(2.5, 0xdc2626, 1);
+                this.debugGraphics.fillStyle(0xef4444, 0.35);
+                this.debugGraphics.beginPath();
+                this.debugGraphics.moveTo(hitArea.corners[0].x, hitArea.corners[0].y);
+                for (let i = 1; i < hitArea.corners.length; i++) {
+                    this.debugGraphics.lineTo(hitArea.corners[i].x, hitArea.corners[i].y);
+                }
+                this.debugGraphics.closePath();
+                this.debugGraphics.fillPath();
+                this.debugGraphics.strokePath();
+            }
+        }
+
+        // Хитбоксы летящих снарядов (оранжевый ориентированный прямоугольник по спрайту)
+        for (const p of this.projectiles) {
+            const box = computeSpriteSubBox(p.sprite, {
+                x: 0,
+                y: 0,
+                w: p.sprite.width,
+                h: p.sprite.height
+            });
+            this.debugGraphics.lineStyle(2, 0xea580c, 1);
+            this.debugGraphics.beginPath();
+            this.debugGraphics.moveTo(box.corners[0].x, box.corners[0].y);
+            for (let i = 1; i < box.corners.length; i++) {
+                this.debugGraphics.lineTo(box.corners[i].x, box.corners[i].y);
+            }
+            this.debugGraphics.closePath();
+            this.debugGraphics.strokePath();
+        }
+    }
+
+    update(time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+
+        let moveX = 0;
+        let moveY = 0;
+        if (this.cursors.left.isDown || this.keys.A.isDown) moveX -= 1;
+        if (this.cursors.right.isDown || this.keys.D.isDown) moveX += 1;
+        if (this.cursors.up.isDown || this.keys.W.isDown) moveY -= 1;
+        if (this.cursors.down.isDown || this.keys.S.isDown) moveY += 1;
+
+        this.goat.updateFighter(dt, moveX, moveY, this.arenaBounds);
+        this.dummy.updateFighter(dt, 0, 0, this.arenaBounds);
+
+        // Проверяем попадание копытом руки, копытом ноги или оружием
+        this.checkMeleeCombat();
+
+        // Полёт и попадание брошенных кружек / палок (проверка по реальным углам спрайта)
+        const dummyHurt = this.dummy.getHurtbox();
+        const dummyPoly = rectToPolygon(dummyHurt);
+
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.sprite.x += p.vx * dt;
+            p.sprite.y -= p.vz * dt;
+            p.z += p.vz * dt;
+            p.vz -= 780 * dt;
+            p.sprite.rotation += p.dir * 12 * dt;
+
+            const projBox = computeSpriteSubBox(p.sprite, {
+                x: 0,
+                y: 0,
+                w: p.sprite.width,
+                h: p.sprite.height
+            });
+
+            const sameDepth = Math.abs(p.floorY - dummyHurt.floorY) <= dummyHurt.depthTolerance;
+            if (this.dummy.state !== 'KO' && sameDepth && polygonsOverlap(projBox.corners, dummyPoly)) {
+                const res = this.dummy.takeHit(p.damage, p.dir);
+                this.spawnDamagePopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, `-${res.actualDamage}`);
+                this.refreshStatusBadge();
+                p.sprite.destroy();
+                this.projectiles.splice(i, 1);
+                continue;
+            }
+
+            if (p.z <= 0 || p.sprite.x < -60 || p.sprite.x > this.scale.width + 60) {
+                p.sprite.destroy();
+                this.projectiles.splice(i, 1);
+            }
+        }
+
+        this.drawDebugHitboxes();
+    }
+}
+
+new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game-container',
+    width: 960,
+    height: 540,
+    backgroundColor: '#8f96a3',
+    scene: [ArenaTestScene]
+});
+</script>
+</body>
+</html>
