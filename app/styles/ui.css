@@ -16,6 +16,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Select и gameover — прозрачный фон, демо видно сквозь */
+#select-screen.overlay,
+#gameover-screen.overlay {
+  background: transparent;
+}
+
 h1 {
   font-size: clamp(20px, 4.2vw, 38px);
   color: #ffcc33;

@@ -23,6 +23,10 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
+const demoCanvas = document.getElementById('demoCanvas');
+const demoCtx = demoCanvas.getContext('2d');
+demoCtx.imageSmoothingEnabled = false;
+
 let selectedFighterId = 'bogdan';
 let loaderState = { phase: 'loading', done: 0, total: 0, ok: 0, pct: 0, lastStepObj: null };
 let gameOverState = null;
@@ -266,11 +270,20 @@ function renderRoster() {
 // ИГРОВОЙ ЦИКЛ
 // ====================================================================
 function gameLoop() {
+  // Демо-бойцы обновляются всегда (свой canvas, свой z-index)
+  if (demo) {
+    demo.update(1 / 60);
+    demo.render();
+  }
+
   // Обновление
   if (game.gameRunning) {
     const state = input.getState();
     game.update(state);
     input.clearJustPressed();
+    game.render();
+  } else if (game.gameOverState) {
+    game.render();
   }
 
   // Показать экран game over когда бой закончен
@@ -286,11 +299,7 @@ function gameLoop() {
     document.getElementById('gameover-screen').classList.remove('hidden');
     document.getElementById('mobile-controls').classList.add('hidden');
     music.startMusic('menu');
-    demo.stop();
   }
-
-  // Рендер
-  game.render();
 
   requestAnimationFrame(gameLoop);
 }
@@ -348,7 +357,6 @@ document.getElementById('enter-game-btn').onclick = () => {
   document.getElementById('loader-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
   music.startMusic('menu');
-  demo.start();
 };
 
 // Кнопка "Повторить загрузку"
@@ -363,7 +371,6 @@ document.getElementById('start-btn').onclick = () => {
   game.startGame();
   document.getElementById('select-screen').classList.add('hidden');
   document.getElementById('mobile-controls').classList.remove('hidden');
-  demo.stop();
 };
 
 // Кнопка "Реванш"
@@ -384,7 +391,6 @@ document.getElementById('menu-btn').onclick = () => {
   document.getElementById('gameover-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
   music.startMusic('menu');
-  demo.start();
   renderRoster();
 };
 
@@ -416,7 +422,8 @@ async function init() {
   renderRoster();
 
   // 5. Создание демо-слоя
-  demo = new DemoLayer(canvas, FIGHTER_CONFIGS);
+  demo = new DemoLayer(demoCanvas, FIGHTER_CONFIGS);
+  demo.initFighters(FIGHTER_CONFIGS);
 
   // 6. Запуск игрового цикла
   requestAnimationFrame(gameLoop);
