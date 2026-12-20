@@ -1,3 +1,30 @@
+const RIG_COLORS = {
+  torsoLight: 0xe6dccd,
+  torsoDark: 0x7c3f2c,
+  horn: 0x5c4738,
+  head: 0xf5efe6,
+  muzzle: 0xd8cbb8,
+  beard: 0xc9bca9,
+  eye: 0x1f1f1f,
+  armHoof: 0x3a2e28,
+  legLight: 0xd6cab8,
+  legHoof: 0x2d231e,
+  mugMetal: 0xb8b8b8,
+  mugBeer: 0xd98a2b,
+  mugFoam: 0xffffff,
+  stickWood: 0x7c4d25,
+  stickGrip: 0x523116,
+  shadow: 0x160b05
+};
+
+const RIG_SHADOW = {
+  width: 64,
+  height: 18,
+  alpha: 0.42,
+  maxJumpHeight: 320,
+  minimumScale: 0.55
+};
+
 const TEXTURE_KEYS = {
   torso: "goat-rig-torso",
   head: "goat-rig-head",
@@ -36,7 +63,10 @@ export default class FighterRig {
     this.#buildTextures();
 
     this.container = scene.add.container(x, y);
-    this.shadow = scene.add.ellipse(0, 0, 64, 18, 0x000000, 0.24);
+    this.shadow = scene.add.ellipse(
+      0, 0, RIG_SHADOW.width, RIG_SHADOW.height,
+      RIG_COLORS.shadow, RIG_SHADOW.alpha
+    );
     this.rig = scene.add.container(0, 0);
     this.body = scene.add.container(0, 0);
     this.parts = {};
@@ -78,55 +108,55 @@ export default class FighterRig {
     };
 
     bake(TEXTURE_KEYS.torso, 38, 50, (g) => {
-      g.fillStyle(0xe6dccd, 1);
+      g.fillStyle(RIG_COLORS.torsoLight, 1);
       g.fillRoundedRect(2, 2, 34, 46, 12);
-      g.fillStyle(0x7c3f2c, 1);
+      g.fillStyle(RIG_COLORS.torsoDark, 1);
       g.fillRoundedRect(4, 10, 30, 32, 8);
-      g.fillStyle(0xe6dccd, 1);
+      g.fillStyle(RIG_COLORS.torsoLight, 1);
       g.fillRect(14, 10, 10, 32);
     });
 
     bake(TEXTURE_KEYS.head, 42, 38, (g) => {
-      g.fillStyle(0x5c4738, 1);
+      g.fillStyle(RIG_COLORS.horn, 1);
       g.fillRoundedRect(7, 0, 6, 14, 3);
       g.fillRoundedRect(17, 1, 6, 14, 3);
-      g.fillStyle(0xf5efe6, 1);
+      g.fillStyle(RIG_COLORS.head, 1);
       g.fillRoundedRect(4, 11, 32, 20, 8);
-      g.fillStyle(0xd8cbb8, 1);
+      g.fillStyle(RIG_COLORS.muzzle, 1);
       g.fillRoundedRect(1, 14, 8, 5, 2);
-      g.fillStyle(0xc9bca9, 1);
+      g.fillStyle(RIG_COLORS.beard, 1);
       g.fillTriangle(26, 30, 34, 30, 30, 38);
-      g.fillStyle(0x1f1f1f, 1);
+      g.fillStyle(RIG_COLORS.eye, 1);
       g.fillCircle(27, 19, 3);
     });
 
     bake(TEXTURE_KEYS.arm, 14, 34, (g) => {
-      g.fillStyle(0xe6dccd, 1);
+      g.fillStyle(RIG_COLORS.torsoLight, 1);
       g.fillRoundedRect(1, 0, 12, 25, 6);
-      g.fillStyle(0x3a2e28, 1);
+      g.fillStyle(RIG_COLORS.armHoof, 1);
       g.fillRoundedRect(1, 24, 12, 9, 3);
     });
 
     bake(TEXTURE_KEYS.leg, 16, 36, (g) => {
-      g.fillStyle(0xd6cab8, 1);
+      g.fillStyle(RIG_COLORS.legLight, 1);
       g.fillRoundedRect(1, 0, 14, 26, 6);
-      g.fillStyle(0x2d231e, 1);
+      g.fillStyle(RIG_COLORS.legHoof, 1);
       g.fillRoundedRect(1, 25, 14, 10, 3);
     });
 
     bake(TEXTURE_KEYS.mug, 24, 24, (g) => {
-      g.lineStyle(3, 0xb8b8b8, 1);
+      g.lineStyle(3, RIG_COLORS.mugMetal, 1);
       g.strokeRect(2, 6, 7, 12);
-      g.fillStyle(0xd98a2b, 1);
+      g.fillStyle(RIG_COLORS.mugBeer, 1);
       g.fillRoundedRect(7, 5, 15, 18, 3);
-      g.fillStyle(0xffffff, 1);
+      g.fillStyle(RIG_COLORS.mugFoam, 1);
       g.fillRoundedRect(6, 1, 17, 6, 3);
     });
 
     bake(TEXTURE_KEYS.stick, 12, 54, (g) => {
-      g.fillStyle(0x7c4d25, 1);
+      g.fillStyle(RIG_COLORS.stickWood, 1);
       g.fillRoundedRect(1, 0, 10, 54, 4);
-      g.fillStyle(0x523116, 1);
+      g.fillStyle(RIG_COLORS.stickGrip, 1);
       g.fillRect(2, 40, 8, 8);
     });
 
@@ -150,9 +180,13 @@ export default class FighterRig {
     this.jumpHeight = Math.max(0, height);
     this.rig.y = -this.jumpHeight;
 
-    const shadowScale = clamp(1 - this.jumpHeight / 320, 0.55, 1);
+    const shadowScale = clamp(
+      1 - this.jumpHeight / RIG_SHADOW.maxJumpHeight,
+      RIG_SHADOW.minimumScale,
+      1
+    );
     this.shadow.setScale(shadowScale, shadowScale);
-    this.shadow.setAlpha(0.24 * shadowScale);
+    this.shadow.setAlpha(RIG_SHADOW.alpha * shadowScale);
     return this;
   }
 
