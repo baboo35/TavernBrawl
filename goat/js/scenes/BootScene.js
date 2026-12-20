@@ -1,3 +1,6 @@
+import FighterRig from "../entities/FighterRig.js";
+import FighterAnimator from "../animation/FighterAnimator.js";
+
 const SCENE_COLORS = {
   wall: 0x392313,
   wallSeams: 0x25170e,
