@@ -311,6 +311,10 @@ export default class FighterAnimator {
         } else if (p < phasePoints[1]) {
           pose = interpolatePose(windup, targetPose,
             smooth((p - phasePoints[0]) / (phasePoints[1] - phasePoints[0])));
+        } else if (p >= 1) {
+          // Не вычисляем recoveryProgress на конечной точке: если phasePoints[1] === 1,
+          // знаменатель равен нулю. На последнем кадре применяем целевую позу напрямую.
+          pose = targetPose;
         } else if (terminal) {
           pose = targetPose;
         } else {
