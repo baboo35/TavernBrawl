@@ -1,4 +1,5 @@
 import FighterRig from "../entities/FighterRig.js";
+import FighterAnimator from "../animation/FighterAnimator.js";
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -35,7 +36,7 @@ export default class BootScene extends Phaser.Scene {
       strokeThickness: 6
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 94, "GOAT · FIGHTER RIG", {
+    this.add.text(width / 2, 94, "GOAT · FIGHTER ANIMATOR", {
       fontFamily: "monospace",
       fontSize: "14px",
       color: "#d8bd91"
@@ -46,6 +47,7 @@ export default class BootScene extends Phaser.Scene {
       y: height * 0.73
     });
     this.playerRig.setFacing(1).equip("mug");
+    this.playerAnimator = new FighterAnimator(this, this.playerRig);
 
     this.dummyRig = new FighterRig(this, {
       x: width * 0.66,
@@ -53,26 +55,48 @@ export default class BootScene extends Phaser.Scene {
       tint: 0xdbeafe
     });
     this.dummyRig.setFacing(-1).equip("stick");
+    this.dummyAnimator = new FighterAnimator(this, this.dummyRig);
+    this.dummyAnimator.setMovement(0.7);
 
-    this.add.text(width * 0.36, height * 0.88, "PLAYER · MUG", {
+    this.add.text(width * 0.36, height * 0.88, "PLAYER · IDLE", {
       fontFamily: "monospace",
       fontSize: "12px",
       color: "#fff0d0"
     }).setOrigin(0.5);
 
-    this.add.text(width * 0.66, height * 0.88, "DUMMY · STICK", {
+    this.add.text(width * 0.66, height * 0.88, "DUMMY · WALK CYCLE", {
       fontFamily: "monospace",
       fontSize: "12px",
       color: "#dbeafe"
     }).setOrigin(0.5);
 
     this.add.text(width / 2, height - 24,
-      "Rig hierarchy · hand socket · floor shadow · world transforms",
+      "Procedural idle · walk cycle · tweened attack / hurt / KO poses",
       {
         fontFamily: "monospace",
         fontSize: "12px",
         color: "#e1bd83"
       }
     ).setOrigin(0.5);
+
+    this.input.keyboard?.on("keydown-ONE", () => this.playerAnimator.playAttack("punch"));
+    this.input.keyboard?.on("keydown-TWO", () => this.playerAnimator.playAttack("kick"));
+    this.input.keyboard?.on("keydown-THREE", () => this.playerAnimator.playHurt());
+    this.input.keyboard?.on("keydown-FOUR", () => this.playerAnimator.playKnockout());
+    this.input.keyboard?.on("keydown-R", () => this.playerAnimator.reset());
+    this.events.once("shutdown", this.cleanup, this);
+    this.events.once("destroy", this.cleanup, this);
+  }
+
+  update(_time, delta) {
+    this.playerAnimator?.update(delta);
+    this.dummyAnimator?.update(delta);
+  }
+
+  cleanup() {
+    this.playerAnimator?.destroy();
+    this.dummyAnimator?.destroy();
+    this.playerRig?.destroy();
+    this.dummyRig?.destroy();
   }
 }
