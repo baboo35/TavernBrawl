@@ -71,7 +71,7 @@ export default class BootScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.add.text(width / 2, height - 24,
-      "Procedural idle · walk cycle · tweened attack / hurt / KO poses",
+      "1 Punch · 2 Mae Geri · 3 Hurt · 4 KO · 5 KODEATH · R Reset",
       {
         fontFamily: "monospace",
         fontSize: "12px",
@@ -83,6 +83,7 @@ export default class BootScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-TWO", () => this.playerAnimator.playAttack("kick"));
     this.input.keyboard?.on("keydown-THREE", () => this.playerAnimator.playHurt());
     this.input.keyboard?.on("keydown-FOUR", () => this.playerAnimator.playKnockout());
+    this.input.keyboard?.on("keydown-FIVE", () => this.playerAnimator.playKoDeath());
     this.input.keyboard?.on("keydown-R", () => this.playerAnimator.reset());
     this.events.once("shutdown", this.cleanup, this);
     this.events.once("destroy", this.cleanup, this);
