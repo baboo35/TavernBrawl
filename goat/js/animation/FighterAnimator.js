@@ -90,11 +90,12 @@ const MOVEMENT_ANIMATION = {
 };
 
 const ACTION_PHASES = {
-  attack: ACTION_PHASES.attack,
-  block: ACTION_PHASES.block,
-  hurt: ACTION_PHASES.hurt,
-  knockout: ACTION_PHASES.knockout,
-  koDeath: ACTION_PHASES.koDeath
+  attack: [0.34, 0.66, 1],
+  block: [0.25, 1],
+  blockRelease: [0.35, 1],
+  hurt: [0.25, 0.62, 1],
+  knockout: [0.18, 1],
+  koDeath: [0.35, 1]
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -267,11 +268,11 @@ export default class FighterAnimator {
 
   stopBlock({ duration = ANIMATION_TIMING.blockDuration } = {}) {
     if (this.action !== "block") return this;
-    return this.#playAction("blockRelease", BASE_POSE, duration, [0.35, 1], false, "Sine.Out");
+    return this.#playAction("blockRelease", BASE_POSE, duration, ACTION_PHASES.blockRelease, false, "Sine.Out");
   }
 
   playHurt({ duration = ANIMATION_TIMING.hurtDuration } = {}) {
-    return this.#playAction("hurt", POSES.hurt, duration, [0.25, 0.62, 1]);
+    return this.#playAction("hurt", POSES.hurt, duration, ACTION_PHASES.hurt);
   }
 
   playKnockout({ duration = ANIMATION_TIMING.knockoutDuration, direction = -this.rig.facing } = {}) {
@@ -281,11 +282,11 @@ export default class FighterAnimator {
         rotation: direction >= 0 ? Math.PI / 2 : -Math.PI / 2
       }
     };
-    return this.#playAction("ko", target, duration, [0.18, 1], true, "Bounce.Out");
+    return this.#playAction("ko", target, duration, ACTION_PHASES.knockout, true, "Bounce.Out");
   }
 
   playKoDeath({ duration = ANIMATION_TIMING.koDeathDuration } = {}) {
-    return this.#playAction("koDeath", POSES.koDeath, duration, [0.35, 1], true);
+    return this.#playAction("koDeath", POSES.koDeath, duration, ACTION_PHASES.koDeath, true);
   }
 
   #playAction(name, targetPose, duration, phasePoints, terminal = false, ease = "Linear") {
