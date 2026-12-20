@@ -111,6 +111,7 @@
             <button class="kbd-btn" data-action="kick">[K] Карате-кик</button>
             <button class="kbd-btn" data-action="punch">[L] Панч</button>
             <button class="kbd-btn" data-action="block">[B] Блок (удерж.)</button>
+            <button class="kbd-btn" data-action="drink">[E] Выпить кружку</button>
         </div>
         <div class="control-group">
             <button class="kbd-btn" data-action="anim1">[1] Кружка</button>
@@ -121,7 +122,7 @@
             <button class="kbd-btn" data-action="anim6">[6] Сброс всех</button>
             <button class="kbd-btn active-toggle" id="btn-hitboxes" data-action="hitboxes">[H] Хитбоксы: ВКЛ</button>
         </div>
-        <div class="status-badge" id="state-label">Игрок: IDLE | Манекен: 100 HP</div>
+        <div class="status-badge" id="state-label">Игрок: 100 HP | Манекен: 100 HP</div>
     </div>
 </div>
 
@@ -139,10 +140,16 @@ function buildGoatTextures(scene) {
         g.generateTexture(key, w, h);
     };
 
-    // Тень на полу
+    // Тень тела на полу (базовая ширина эллипса 64px)
     bake('goat-shadow', 68, 22, (ctx) => {
-        ctx.fillStyle(0x000000, 0.22);
+        ctx.fillStyle(0x000000, 0.24);
         ctx.fillEllipse(34, 11, 64, 18);
+    });
+
+    // Отдельная более мягкая тень для оружия/предметов
+    bake('weapon-shadow', 48, 16, (ctx) => {
+        ctx.fillStyle(0x000000, 0.13);
+        ctx.fillEllipse(24, 8, 44, 12);
     });
 
     // Торс козлика
@@ -206,6 +213,25 @@ function buildGoatTextures(scene) {
 
     g.destroy();
 }
+
+const WEAPON_CONFIGS = {
+    'prop-mug': {
+        name: 'Кружка',
+        maxHp: 30,
+        damage: 20,
+        throwDamage: 25,
+        wearPerHit: 15,
+        canHeal: true
+    },
+    'prop-stick': {
+        name: 'Палка',
+        maxHp: 60,
+        damage: 25,
+        throwDamage: 30,
+        wearPerHit: 15,
+        canHeal: false
+    }
+};
 
 function stepTowards(current, target, maxDelta) {
     if (Math.abs(target - current) <= maxDelta) return target;
@@ -292,7 +318,10 @@ function rectToPolygon(r) {
 }
 
 /**
- * 2. Класс бойца-козлика на базе Container + точные хитбоксы на копытах и оружии
+ * 2. Класс бойца-козлика:
+ * - bodyContainer содержит исключительно части фигуры персонажа (для точного getBounds() тени)
+ * - shadow, weaponShadow и инфобар вынесены отдельно и не искажают габариты тела
+ * - оружие является самостоятельным объектом с собственным HP, износом при ударах и лечением у кружки
  */
 class GoatFighter extends Phaser.GameObjects.Container {
     constructor(scene, x, y, options = {}) {
@@ -311,18 +340,23 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.vx = 0;         // Горизонтальная скорость (используется для инерции в прыжке)
         this.vy = 0;         // Скорость по глубине арены
         this.walkPhase = 0;
-        this.heldItem = null;
-        this.heldKey = null;
+
+        // Самостоятельный объект оружия: { sprite, key, name, hp, maxHp, damage, throwDamage, wearPerHit, canHeal }
+        this.weapon = null;
         this.activeTweens = [];
 
         // Данные активной фазы атаки: { mode: 'HAND'|'WEAPON'|'FOOT', damage, hitTargets }
         this.activeAttack = null;
 
-        // Тень остаётся на полу в (0, 0) контейнера
+        // Тени на полу в (0, 0) контейнера — вне bodyContainer!
         this.shadow = scene.add.image(0, 0, 'goat-shadow');
+        this.weaponShadow = scene.add.image(0, 1, 'weapon-shadow').setVisible(false);
 
         // Внутренний скелет rig — поднимается по -z, наклоняется в атаке и ложится плашмя при нокауте
         this.rig = scene.add.container(0, 0);
+
+        // Отдельный контейнер исключительно для фигуры персонажа (голова, торс, конечности)
+        this.bodyContainer = scene.add.container(0, 0);
 
         // Части тела с setOrigin в суставах
         this.backLeg  = scene.add.image(-6, -32, 'goat-leg').setOrigin(0.5, 0.12);
@@ -332,37 +366,59 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.frontLeg = scene.add.image(7, -32, 'goat-leg').setOrigin(0.5, 0.12);
         this.frontArm = scene.add.image(9, -70, 'goat-arm').setOrigin(0.5, 0.14);
 
-        // Слот кисти передней руки
-        this.handSocket = scene.add.container(9, -44);
-
-        this.rig.add([
+        this.bodyContainer.add([
             this.backLeg,
             this.backArm,
             this.torso,
             this.head,
             this.frontLeg,
-            this.frontArm,
+            this.frontArm
+        ]);
+
+        // Слот кисти передней руки лежит в rig, но вне bodyContainer, чтобы оружие не раздувало BB тела
+        this.handSocket = scene.add.container(9, -44);
+
+        this.rig.add([
+            this.bodyContainer,
             this.handSocket
         ]);
 
-        this.add([this.shadow, this.rig]);
+        this.add([this.shadow, this.weaponShadow, this.rig]);
 
-        // Надпись над манекеном
+        // Инфобар над персонажем (также вне bodyContainer)
         if (this.isDummy) {
             this.baseTint = 0xdbeafe;
             this.applyBaseTint();
 
-            this.dummyLabel = scene.add.text(0, -132, 'МАНЕКЕН (100 HP)', {
+            this.infoLabel = scene.add.text(0, -132, 'МАНЕКЕН: 100/100 HP', {
                 fontSize: '12px',
                 fontFamily: 'monospace',
                 color: '#1e293b',
                 backgroundColor: '#e2e8f0',
                 padding: { x: 6, y: 2 }
             }).setOrigin(0.5);
-            this.add(this.dummyLabel);
+            this.add(this.infoLabel);
+        } else {
+            this.infoLabel = scene.add.text(0, -132, '100/100 HP', {
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                color: '#14532d',
+                backgroundColor: '#dcfce7',
+                padding: { x: 6, y: 2 }
+            }).setOrigin(0.5);
+            this.add(this.infoLabel);
         }
 
         this.syncHandSocket();
+        this.updateDynamicShadows();
+    }
+
+    get heldItem() {
+        return this.weapon ? this.weapon.sprite : null;
+    }
+
+    get heldKey() {
+        return this.weapon ? this.weapon.key : null;
     }
 
     applyBaseTint() {
@@ -374,10 +430,15 @@ class GoatFighter extends Phaser.GameObjects.Container {
         }
     }
 
-    updateDummyLabel() {
-        if (!this.dummyLabel) return;
-        const status = this.state === 'KO' ? 'KO!' : `${Math.max(0, this.hp)} HP`;
-        this.dummyLabel.setText(`МАНЕКЕН (${status})`);
+    updateInfoLabel() {
+        if (!this.infoLabel) return;
+        const hpPart = this.state === 'KO' ? 'KO!' : `${Math.max(0, this.hp)}/${this.maxHp} HP`;
+        const wpnPart = this.weapon ? ` | ${this.weapon.name} ${this.weapon.hp}/${this.weapon.maxHp}` : '';
+        if (this.isDummy) {
+            this.infoLabel.setText(`МАНЕКЕН: ${hpPart}${wpnPart}`);
+        } else {
+            this.infoLabel.setText(`${hpPart}${wpnPart}`);
+        }
     }
 
     setStateLabel(newState) {
@@ -410,9 +471,8 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.frontArm.setPosition(9, -70).setRotation(-0.15);
         this.backLeg.setPosition(-6, -32).setRotation(0);
         this.frontLeg.setPosition(7, -32).setRotation(0);
-        if (this.heldItem) {
-            // В спокойной стойке палка держится почти вертикально вверх с лёгким наклоном вперёд (~17°)
-            this.heldItem.setRotation(this.heldKey === 'prop-stick' ? 0.45 : 0);
+        if (this.weapon && this.weapon.sprite) {
+            this.weapon.sprite.setRotation(this.weapon.key === 'prop-stick' ? 0.45 : 0);
         }
         this.applyBaseTint();
 
@@ -435,6 +495,45 @@ class GoatFighter extends Phaser.GameObjects.Container {
             this.frontArm.y + Math.sin(angle) * armLen
         );
         this.handSocket.setRotation(this.frontArm.rotation);
+    }
+
+    /**
+     * Динамическая тень строго по ширине BB тела (bodyContainer.getBounds()),
+     * а для оружия в руке — отдельная более лёгкая тень под его мировым BB.
+     */
+    updateDynamicShadows() {
+        const heightFactor = Phaser.Math.Clamp(1 - this.z / 320, 0.55, 1);
+
+        // 1. Тень тела: читаем габариты чистого контейнера фигуры персонажа
+        const bodyBounds = this.bodyContainer.getBounds();
+        if (bodyBounds && bodyBounds.width > 0) {
+            const centerOffsetX = bodyBounds.centerX - this.x;
+            const baseWidth = 64;
+            const targetScaleX = Phaser.Math.Clamp((bodyBounds.width / baseWidth) * heightFactor, 0.5, 2.2);
+
+            this.shadow.x = Phaser.Math.Linear(this.shadow.x, centerOffsetX, 0.35);
+            this.shadow.scaleX = Phaser.Math.Linear(this.shadow.scaleX, targetScaleX, 0.35);
+            this.shadow.scaleY = heightFactor;
+        }
+
+        // 2. Отдельная тень оружия в руке (меньшей интенсивности, плавно следует за проекцией предмета)
+        if (this.weapon && this.weapon.sprite) {
+            const wpnBounds = this.weapon.sprite.getBounds();
+            if (wpnBounds && wpnBounds.width > 0) {
+                const wpnOffsetX = wpnBounds.centerX - this.x;
+                const wpnHeight = Math.max(0, this.y - wpnBounds.bottom);
+                const wpnHeightFactor = Phaser.Math.Clamp(1 - wpnHeight / 340, 0.45, 1);
+                const wpnScaleX = Phaser.Math.Clamp((wpnBounds.width / 44) * wpnHeightFactor, 0.35, 1.6);
+
+                this.weaponShadow.setVisible(true);
+                this.weaponShadow.x = Phaser.Math.Linear(this.weaponShadow.x, wpnOffsetX, 0.4);
+                this.weaponShadow.scaleX = Phaser.Math.Linear(this.weaponShadow.scaleX, wpnScaleX, 0.4);
+                this.weaponShadow.scaleY = wpnHeightFactor * 0.85;
+                this.weaponShadow.setAlpha(0.75 * wpnHeightFactor);
+            }
+        } else {
+            this.weaponShadow.setVisible(false);
+        }
     }
 
     /**
@@ -461,25 +560,43 @@ class GoatFighter extends Phaser.GameObjects.Container {
         };
     }
 
-    // Взять предмет (кружку или палку)
-    equip(textureKey) {
+    // Взять предмет (кружку или палку) с собственным запасом прочности HP
+    equip(textureKey, customHp = null) {
         if (this.state === 'KO') return;
-        if (this.heldItem) {
-            this.heldItem.destroy();
-            this.heldItem = null;
+        if (this.weapon && this.weapon.sprite) {
+            this.weapon.sprite.destroy();
+            this.weapon = null;
         }
-        const item = this.scene.add.image(0, 0, textureKey);
+        const cfg = WEAPON_CONFIGS[textureKey] || WEAPON_CONFIGS['prop-stick'];
+        const sprite = this.scene.add.image(0, 0, textureKey);
         if (textureKey === 'prop-mug') {
-            item.setOrigin(0.15, 0.5);
+            sprite.setOrigin(0.15, 0.5);
         } else {
-            // Палка зажата за нижнюю рукоять (y: 0.88) и в стойке направлена вверх с лёгким наклоном вперёд
-            item.setOrigin(0.5, 0.88);
-            item.setRotation(0.45);
+            sprite.setOrigin(0.5, 0.88);
+            sprite.setRotation(0.45);
         }
-        this.handSocket.add(item);
-        this.heldItem = item;
-        this.heldKey = textureKey;
+        this.handSocket.add(sprite);
+
+        const maxHp = cfg.maxHp;
+        const hp = customHp !== null ? Phaser.Math.Clamp(customHp, 1, maxHp) : maxHp;
+
+        this.weapon = {
+            sprite,
+            key: textureKey,
+            name: cfg.name,
+            hp,
+            maxHp,
+            damage: cfg.damage,
+            throwDamage: cfg.throwDamage,
+            wearPerHit: cfg.wearPerHit,
+            canHeal: cfg.canHeal
+        };
+
         this.syncHandSocket();
+        this.updateInfoLabel();
+        if (this.scene && this.scene.refreshStatusBadge) {
+            this.scene.refreshStatusBadge();
+        }
 
         if (!this.isBlocking) {
             this.scene.tweens.add({
@@ -492,12 +609,95 @@ class GoatFighter extends Phaser.GameObjects.Container {
         }
     }
 
-    // Отцепить предмет в мировые координаты для полёта
+    // Расход HP оружия при ударе; если HP доходит до нуля — предмет ломается и исчезает
+    damageHeldWeapon(amount) {
+        if (!this.weapon) return;
+        this.weapon.hp = Math.max(0, this.weapon.hp - amount);
+
+        if (this.weapon.hp <= 0) {
+            const brokenName = this.weapon.name;
+            const worldPos = this.weapon.sprite.getWorldTransformMatrix().transformPoint(0, 0);
+            this.weapon.sprite.destroy();
+            this.weapon = null;
+            this.weaponShadow.setVisible(false);
+
+            if (this.scene && this.scene.spawnFloatingPopup) {
+                this.scene.spawnFloatingPopup(worldPos.x, worldPos.y - 16, `${brokenName} сломана!`, '#f97316');
+            }
+        } else {
+            // Лёгкое потемнение при сильном износе (< 50% HP)
+            if (this.weapon.hp <= this.weapon.maxHp * 0.5) {
+                this.weapon.sprite.setTint(0xd6d3d1);
+            }
+        }
+
+        this.updateInfoLabel();
+        if (this.scene && this.scene.refreshStatusBadge) {
+            this.scene.refreshStatusBadge();
+        }
+    }
+
+    // Двойное назначение пивной кружки [E]: выпить остаток кружки, забрав все её HP себе
+    useMugHeal() {
+        const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
+        if (busyStates.includes(this.state)) return false;
+
+        if (!this.weapon || !this.weapon.canHeal || this.weapon.hp <= 0) {
+            if (this.scene && this.scene.spawnFloatingPopup) {
+                this.scene.spawnFloatingPopup(this.x, this.y - this.z - 105, 'Нет кружки для лечения!', '#64748b');
+            }
+            return false;
+        }
+
+        const mugHp = this.weapon.hp;
+        const beforeHp = this.hp;
+        this.hp = Math.min(this.maxHp, this.hp + mugHp);
+        const healed = this.hp - beforeHp;
+
+        // Кружка отдаёт все свои HP и исчезает после осушения
+        this.weapon.hp = 0;
+        this.weapon.sprite.destroy();
+        this.weapon = null;
+        this.weaponShadow.setVisible(false);
+
+        this.updateInfoLabel();
+        if (this.scene && this.scene.refreshStatusBadge) {
+            this.scene.refreshStatusBadge();
+        }
+
+        // Короткая анимация поднесения кружки ко рту
+        this.scene.tweens.add({
+            targets: this.frontArm,
+            rotation: -2.35,
+            duration: 130,
+            yoyo: true,
+            onUpdate: () => this.syncHandSocket()
+        });
+        this.scene.tweens.add({
+            targets: this.head,
+            rotation: -0.25,
+            duration: 130,
+            yoyo: true
+        });
+
+        const parts = [this.torso, this.head, this.frontArm, this.backArm, this.frontLeg, this.backLeg];
+        parts.forEach(p => p.setTint(0x4ade80));
+        this.scene.time.delayedCall(220, () => this.applyBaseTint());
+
+        if (this.scene && this.scene.spawnFloatingPopup) {
+            const label = healed > 0 ? `+${healed} HP (выпито ${mugHp})` : `Полное HP (выпито ${mugHp})`;
+            this.scene.spawnFloatingPopup(this.x, this.y - this.z - 110, label, '#16a34a');
+        }
+        return true;
+    }
+
+    // Отцепить предмет в мировые координаты для полёта (сохраняя его текущий остаток HP)
     releaseHeldItem() {
-        if (!this.heldItem) return null;
+        if (!this.weapon || !this.weapon.sprite) return null;
         this.syncHandSocket();
 
-        const item = this.heldItem;
+        const wpn = this.weapon;
+        const item = wpn.sprite;
         const matrix = item.getWorldTransformMatrix();
         const worldPos = matrix.transformPoint(0, 0);
 
@@ -507,19 +707,31 @@ class GoatFighter extends Phaser.GameObjects.Container {
         item.setRotation(matrix.rotation);
         item.setDepth(this.y + 5);
 
+        // Создаём отдельную тень на полу для летящего снаряда
+        const projShadow = this.scene.add.image(worldPos.x, this.y, 'weapon-shadow');
+        projShadow.setDepth(this.y - 1);
+
         const thrown = {
             sprite: item,
-            key: this.heldKey,
+            shadow: projShadow,
+            key: wpn.key,
+            name: wpn.name,
+            hp: wpn.hp,
+            maxHp: wpn.maxHp,
             dir: this.facing,
             floorY: this.y,
             z: Math.max(20, this.z + 45),
             vx: this.facing * 540,
             vz: 90,
-            damage: this.heldKey === 'prop-stick' ? 30 : 25
+            damage: wpn.throwDamage
         };
 
-        this.heldItem = null;
-        this.heldKey = null;
+        this.weapon = null;
+        this.weaponShadow.setVisible(false);
+        this.updateInfoLabel();
+        if (this.scene && this.scene.refreshStatusBadge) {
+            this.scene.refreshStatusBadge();
+        }
         return thrown;
     }
 
@@ -567,11 +779,7 @@ class GoatFighter extends Phaser.GameObjects.Container {
     }
 
     /**
-     * Панч [L]:
-     * Когда в руке палка, козлик делает широкий рубящий удар сверху-вперёд:
-     * рука вытягивается вперёд (frontArm.rotation = -1.55 рад), а сама палка
-     * доворачивается по часовой стрелке до +2.85 рад (итоговый мировой угол ≈ +1.64 рад,
-     * то есть конец палки прорубает дугу сверху до горизонтального выпада вперёд!).
+     * Панч [L] / удар оружием
      */
     punch() {
         const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
@@ -581,10 +789,10 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.setStateLabel('PUNCH');
 
         const dir = this.facing;
-        const hasWeapon = Boolean(this.heldItem);
+        const hasWeapon = Boolean(this.weapon);
         const isStick = this.heldKey === 'prop-stick';
         const armTargetAngle = -1.55;
-        const damage = isStick ? 25 : (hasWeapon ? 20 : 15);
+        const damage = hasWeapon ? this.weapon.damage : 15;
 
         this.activeAttack = {
             mode: hasWeapon ? 'WEAPON' : 'HAND',
@@ -618,11 +826,9 @@ class GoatFighter extends Phaser.GameObjects.Container {
             onUpdate: () => this.syncHandSocket()
         });
 
-        // При ударе палка прокручивается по часовой стрелке до +2.85 рад (~163°),
-        // чтобы накрыть широкую рубящую дугу сверху до горизонтального удара вперёд!
-        if (isStick && this.heldItem) {
+        if (isStick && this.weapon && this.weapon.sprite) {
             const stickThrustTween = this.scene.tweens.add({
-                targets: this.heldItem,
+                targets: this.weapon.sprite,
                 rotation: 2.85,
                 duration: 95,
                 yoyo: true,
@@ -653,11 +859,7 @@ class GoatFighter extends Phaser.GameObjects.Container {
     }
 
     /**
-     * Карате-кик [K] (маваши-гири / маэ-гири с подачей опорной ноги и таза вперёд):
-     * Копыто опорной ноги (backLeg) остаётся прижатым к полу в x ≈ -6, y ≈ 0,
-     * а само бедро (сустав опорной ноги) и таз подаются вперёд в сторону удара (rotation = +0.36 рад).
-     * Верх корпуса отклоняется назад в противовес (-0.56 рад), а бьющая нога выстреливает
-     * вперёд-вверх (-1.72 рад) в глубокий шпагат, увеличивая дальность удара.
+     * Карате-кик [K]
      */
     kick() {
         const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
@@ -672,8 +874,6 @@ class GoatFighter extends Phaser.GameObjects.Container {
             hitTargets: new Set()
         };
 
-        // Опорная нога наклоняется вперёд в сторону удара (+0.36 рад):
-        // бедро подаётся вперёд (x: 5, y: -29.5), а копыто (длина ~31.7px) остаётся стоять на полу (x ≈ -6, y ≈ 0)
         const supportLeg = this.scene.tweens.add({
             targets: this.backLeg,
             x: 5,
@@ -685,13 +885,12 @@ class GoatFighter extends Phaser.GameObjects.Container {
             ease: 'Cubic.Out'
         });
 
-        // Торс опирается на подавшийся вперёд таз и отклоняется назад в противовес (-0.56 рад)
         const torsoKick = this.scene.tweens.add({
             targets: this.torso,
             x: -6,
             y: -47,
             rotation: -0.56,
-            scaleX: 0.84, // Разворот корпуса в профиль как в маваши/маэ-гири
+            scaleX: 0.84,
             duration: 110,
             yoyo: true,
             hold: 95,
@@ -702,7 +901,6 @@ class GoatFighter extends Phaser.GameObjects.Container {
             }
         });
 
-        // Голова следует за отклонением торса, но взгляд устремлён вперёд на цель
         const headKick = this.scene.tweens.add({
             targets: this.head,
             x: -22,
@@ -714,7 +912,6 @@ class GoatFighter extends Phaser.GameObjects.Container {
             ease: 'Cubic.Out'
         });
 
-        // Бьющая нога выходит из выдвинутого вперёд таза и вытягивается в маваши/маэ-гири (-1.72 рад)
         const kickLeg = this.scene.tweens.add({
             targets: this.frontLeg,
             x: 13,
@@ -726,7 +923,6 @@ class GoatFighter extends Phaser.GameObjects.Container {
             ease: 'Back.Out'
         });
 
-        // Руки синхронно сдвигаются к отклонившемуся плечу в защитную стойку
         const frontArmKick = this.scene.tweens.add({
             targets: this.frontArm,
             x: -3,
@@ -767,20 +963,17 @@ class GoatFighter extends Phaser.GameObjects.Container {
 
         if (this.activeAttack.mode === 'FOOT') {
             targetSprite = this.frontLeg;
-            // Текстура goat-leg: 16x36, копыто занимает нижнюю часть y: 23..36
             localRect = { x: 0, y: 23, w: 16, h: 13 };
-        } else if (this.activeAttack.mode === 'WEAPON' && this.heldItem) {
-            targetSprite = this.heldItem;
-            // Весь спрайт экипированного оружия (кружка 24x24 или палка 12x54)
+        } else if (this.activeAttack.mode === 'WEAPON' && this.weapon && this.weapon.sprite) {
+            targetSprite = this.weapon.sprite;
             localRect = {
                 x: 0,
                 y: 0,
-                w: this.heldItem.width,
-                h: this.heldItem.height
+                w: targetSprite.width,
+                h: targetSprite.height
             };
         } else {
             targetSprite = this.frontArm;
-            // Текстура goat-arm: 14x34, копыто-кулак занимает нижнюю часть y: 22..34
             localRect = { x: 0, y: 22, w: 14, h: 12 };
         }
 
@@ -801,7 +994,7 @@ class GoatFighter extends Phaser.GameObjects.Container {
         const busyStates = ['KO', 'PUNCH', 'KICK', 'THROW', 'HURT'];
         if (busyStates.includes(this.state)) return;
 
-        if (!this.heldItem) {
+        if (!this.weapon) {
             this.equip('prop-mug');
         }
 
@@ -837,19 +1030,16 @@ class GoatFighter extends Phaser.GameObjects.Container {
     takeHit(damage = 15, knockbackDir = -this.facing) {
         if (this.state === 'KO') return { blocked: false, actualDamage: 0 };
 
-        // Проверяем, перекрывает ли блок атаку спереди
         const facingAttacker = (knockbackDir < 0 && this.facing === 1) || (knockbackDir > 0 && this.facing === -1);
         const blocked = this.state === 'BLOCK' && facingAttacker;
 
         const actualDamage = blocked ? Math.max(2, Math.round(damage * 0.2)) : damage;
 
-        if (this.isDummy) {
-            this.hp = Math.max(0, this.hp - actualDamage);
-            this.updateDummyLabel();
-            if (this.hp <= 0) {
-                this.knockOut(knockbackDir);
-                return { blocked, actualDamage };
-            }
+        this.hp = Math.max(0, this.hp - actualDamage);
+        this.updateInfoLabel();
+        if (this.hp <= 0) {
+            this.knockOut(knockbackDir);
+            return { blocked, actualDamage };
         }
 
         if (blocked) {
@@ -905,10 +1095,8 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.resetPose(true);
         this.setStateLabel('KO');
 
-        if (this.isDummy) {
-            this.hp = 0;
-            this.updateDummyLabel();
-        }
+        this.hp = 0;
+        this.updateInfoLabel();
 
         const rot = fallDir >= 0 ? Math.PI / 2 : -Math.PI / 2;
         const t = this.scene.tweens.add({
@@ -927,10 +1115,8 @@ class GoatFighter extends Phaser.GameObjects.Container {
         this.vz = 0;
         this.vx = 0;
         this.vy = 0;
-        if (this.isDummy) {
-            this.hp = this.maxHp;
-            this.updateDummyLabel();
-        }
+        this.hp = this.maxHp;
+        this.updateInfoLabel();
         this.resetPose(false);
         this.rig.setScale(this.facing * 1.12, 0.88);
         this.scene.tweens.add({
@@ -942,7 +1128,7 @@ class GoatFighter extends Phaser.GameObjects.Container {
         });
     }
 
-    // Покадровое обновление физики прыжка (с инерцией и air-control), блока и походки
+    // Покадровое обновление физики прыжка, блока, походки и динамических теней
     updateFighter(dt, moveX, moveY, bounds) {
         const wasAirborne = this.z > 0 || this.vz !== 0;
 
@@ -960,18 +1146,15 @@ class GoatFighter extends Phaser.GameObjects.Container {
             }
         }
 
-        const shadowScale = Phaser.Math.Clamp(1 - this.z / 320, 0.55, 1);
-        this.shadow.setScale(shadowScale, shadowScale);
-
         if (this.state === 'KO') {
             this.setDepth(this.y);
+            this.updateDynamicShadows();
             return;
         }
 
         const speedX = 270;
         const speedY = 185;
         const isAirborne = this.z > 0;
-        // На земле удары, блок и получение урона фиксируют ноги (бей или беги — без скольжения на коньках)
         const lockedOnGround = ['BLOCK', 'HURT', 'PUNCH', 'KICK', 'THROW'].includes(this.state);
         const canSteer = isAirborne
             ? (this.state !== 'HURT' && this.state !== 'BLOCK')
@@ -979,13 +1162,11 @@ class GoatFighter extends Phaser.GameObjects.Container {
         const hasInput = canSteer && (moveX !== 0 || moveY !== 0);
 
         if (isAirborne) {
-            // В воздухе сохраняется инерция прыжка (vx, vy) при отжатии клавиш,
-            // но при зажатии клавиш движения можно плавно подруливать и менять направление в полёте
             if (hasInput) {
                 const len = Math.hypot(moveX, moveY) || 1;
                 const targetVx = (moveX / len) * speedX;
                 const targetVy = (moveY / len) * speedY;
-                const airAccel = 950; // Управляемость в воздухе
+                const airAccel = 950;
 
                 this.vx = stepTowards(this.vx, targetVx, airAccel * dt);
                 this.vy = stepTowards(this.vy, targetVy, airAccel * 0.7 * dt);
@@ -994,9 +1175,7 @@ class GoatFighter extends Phaser.GameObjects.Container {
                     this.setFacing(moveX);
                 }
             }
-            // Если клавиши отжаты — vx и vy не обнуляются, козлик продолжает лететь по дуге до земли!
         } else {
-            // На земле движение разрешено только когда боец не в атаке, блоке или стане
             if (hasInput) {
                 const len = Math.hypot(moveX, moveY) || 1;
                 this.vx = (moveX / len) * speedX;
@@ -1016,7 +1195,6 @@ class GoatFighter extends Phaser.GameObjects.Container {
             this.y += this.vy * dt;
         }
 
-        // Гасим горизонтальную скорость при упирании в края арены
         if (this.x <= bounds.left && this.vx < 0) {
             this.x = bounds.left;
             this.vx = 0;
@@ -1055,6 +1233,9 @@ class GoatFighter extends Phaser.GameObjects.Container {
         } else {
             this.rig.y = -this.z;
         }
+
+        // Обновляем динамическую тень по BB тела и отдельную тень оружия
+        this.updateDynamicShadows();
     }
 }
 
@@ -1101,7 +1282,7 @@ class ArenaTestScene extends Phaser.Scene {
 
         const centerY = wallHeight + floorHeight * 0.55;
 
-        // Игрок (слева) — стартует без оружия, чтобы сразу было видно хитбокс на копыте руки
+        // Игрок (слева) — стартует без оружия
         this.goat = new GoatFighter(this, W * 0.36, centerY);
 
         // Второй козлик-манекен (справа)
@@ -1125,6 +1306,7 @@ class ArenaTestScene extends Phaser.Scene {
             K: Phaser.Input.Keyboard.KeyCodes.K,
             L: Phaser.Input.Keyboard.KeyCodes.L,
             B: Phaser.Input.Keyboard.KeyCodes.B,
+            E: Phaser.Input.Keyboard.KeyCodes.E,
             H: Phaser.Input.Keyboard.KeyCodes.H,
             ONE: Phaser.Input.Keyboard.KeyCodes.ONE,
             TWO: Phaser.Input.Keyboard.KeyCodes.TWO,
@@ -1139,6 +1321,7 @@ class ArenaTestScene extends Phaser.Scene {
         this.keys.L.on('down', () => this.goat.punch());
         this.keys.B.on('down', () => this.goat.setBlock(true));
         this.keys.B.on('up', () => this.goat.setBlock(false));
+        this.keys.E.on('down', () => this.goat.useMugHeal());
         this.keys.H.on('down', () => this.toggleHitboxes());
 
         this.keys.ONE.on('down', () => this.goat.equip('prop-mug'));
@@ -1161,6 +1344,7 @@ class ArenaTestScene extends Phaser.Scene {
                 if (act === 'jump') this.goat.jump();
                 if (act === 'kick') this.goat.kick();
                 if (act === 'punch') this.goat.punch();
+                if (act === 'drink') this.goat.useMugHeal();
                 if (act === 'anim1') this.goat.equip('prop-mug');
                 if (act === 'anim2') this.goat.equip('prop-stick');
                 if (act === 'anim3') this.triggerThrow();
@@ -1177,8 +1361,10 @@ class ArenaTestScene extends Phaser.Scene {
     refreshStatusBadge() {
         const el = document.getElementById('state-label');
         if (!el || !this.goat || !this.dummy) return;
+        const playerTxt = this.goat.state === 'KO' ? 'KO' : `${this.goat.hp} HP`;
+        const wpnTxt = this.goat.weapon ? ` (${this.goat.weapon.name} ${this.goat.weapon.hp} HP)` : '';
         const dummyTxt = this.dummy.state === 'KO' ? 'KO' : `${this.dummy.hp} HP`;
-        el.textContent = `Игрок: ${this.goat.state} | Манекен: ${dummyTxt}`;
+        el.textContent = `Игрок: ${playerTxt}${wpnTxt} | Манекен: ${dummyTxt}`;
     }
 
     toggleHitboxes() {
@@ -1210,7 +1396,7 @@ class ArenaTestScene extends Phaser.Scene {
         });
     }
 
-    spawnDamagePopup(x, y, text, color = '#ef4444') {
+    spawnFloatingPopup(x, y, text, color = '#ef4444') {
         const label = this.add.text(x, y, text, {
             fontSize: '18px',
             fontStyle: 'bold',
@@ -1248,7 +1434,13 @@ class ArenaTestScene extends Phaser.Scene {
             const res = this.dummy.takeHit(hitArea.damage, this.goat.facing);
             const popupText = res.blocked ? `БЛОК (-${res.actualDamage})` : `-${res.actualDamage}`;
             const popupColor = res.blocked ? '#2563eb' : '#ef4444';
-            this.spawnDamagePopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, popupText, popupColor);
+            this.spawnFloatingPopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, popupText, popupColor);
+
+            // Если удар нанесён оружием — уменьшаем его прочность (HP)
+            if (hitArea.mode === 'WEAPON' && this.goat.weapon) {
+                this.goat.damageHeldWeapon(this.goat.weapon.wearPerHit);
+            }
+
             this.refreshStatusBadge();
         }
     }
@@ -1336,6 +1528,14 @@ class ArenaTestScene extends Phaser.Scene {
             p.vz -= 780 * dt;
             p.sprite.rotation += p.dir * 12 * dt;
 
+            // Обновляем мягкую тень снаряда на линии пола floorY
+            if (p.shadow) {
+                const projHeightFactor = Phaser.Math.Clamp(1 - p.z / 340, 0.4, 1);
+                p.shadow.setPosition(p.sprite.x, p.floorY);
+                p.shadow.setScale(projHeightFactor, projHeightFactor * 0.85);
+                p.shadow.setAlpha(0.75 * projHeightFactor);
+            }
+
             const projBox = computeSpriteSubBox(p.sprite, {
                 x: 0,
                 y: 0,
@@ -1346,14 +1546,16 @@ class ArenaTestScene extends Phaser.Scene {
             const sameDepth = Math.abs(p.floorY - dummyHurt.floorY) <= dummyHurt.depthTolerance;
             if (this.dummy.state !== 'KO' && sameDepth && polygonsOverlap(projBox.corners, dummyPoly)) {
                 const res = this.dummy.takeHit(p.damage, p.dir);
-                this.spawnDamagePopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, `-${res.actualDamage}`);
+                this.spawnFloatingPopup(this.dummy.x, this.dummy.y - this.dummy.z - 95, `-${res.actualDamage}`);
                 this.refreshStatusBadge();
+                if (p.shadow) p.shadow.destroy();
                 p.sprite.destroy();
                 this.projectiles.splice(i, 1);
                 continue;
             }
 
             if (p.z <= 0 || p.sprite.x < -60 || p.sprite.x > this.scale.width + 60) {
+                if (p.shadow) p.shadow.destroy();
                 p.sprite.destroy();
                 this.projectiles.splice(i, 1);
             }
