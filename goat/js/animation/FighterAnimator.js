@@ -197,11 +197,11 @@ export default class FighterAnimator {
     const totalDuration = duration ?? (type === "kick"
       ? ANIMATION_TIMING.kickDuration
       : ANIMATION_TIMING.punchDuration);
-    return this.#playAction(type, POSES[type], totalDuration, [0.34, 0.66, 1]);
+    return this.#playAction(type, POSES[type], totalDuration, ACTION_PHASES.attack);
   }
 
   playBlock({ duration = ANIMATION_TIMING.blockDuration } = {}) {
-    return this.#playAction("block", POSES.block, duration, [0.25, 1], true, "Sine.Out");
+    return this.#playAction("block", POSES.block, duration, ACTION_PHASES.block, true, "Sine.Out");
   }
 
   playJump({ initialVelocity = ANIMATION_TIMING.jumpInitialVelocity,
