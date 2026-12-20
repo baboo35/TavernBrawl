@@ -169,6 +169,10 @@ export default class FighterAnimator {
   }
 
   playJump({ initialVelocity = 560, gravity = 1480 } = {}) {
+    if (!Number.isFinite(initialVelocity) || initialVelocity <= 0 ||
+        !Number.isFinite(gravity) || gravity <= 0) {
+      throw new RangeError("Jump velocity and gravity must be positive finite numbers");
+    }
     if (this.destroyed || this.isJumping ||
         this.action === "ko" || this.action === "koDeath") return this;
 
