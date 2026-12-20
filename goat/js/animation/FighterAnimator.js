@@ -66,6 +66,37 @@ const POSES = {
   }
 };
 
+const ANIMATION_TIMING = {
+  punchDuration: 330,
+  kickDuration: 315,
+  blockDuration: 140,
+  hurtDuration: 360,
+  knockoutDuration: 280,
+  koDeathDuration: 520,
+  jumpInitialVelocity: 560,
+  jumpGravity: 1480,
+  jumpTakeoffEnd: 0.16,
+  jumpLandingStart: 0.8,
+  actionWindup: 0.35
+};
+
+const MOVEMENT_ANIMATION = {
+  walkFrequency: 9,
+  idleFrequency: 2.2,
+  bodyBounce: 1.8,
+  headBounce: 2.2,
+  armSwing: 0.42,
+  legSwing: 0.48
+};
+
+const ACTION_PHASES = {
+  attack: ACTION_PHASES.attack,
+  block: ACTION_PHASES.block,
+  hurt: ACTION_PHASES.hurt,
+  knockout: ACTION_PHASES.knockout,
+  koDeath: ACTION_PHASES.koDeath
+};
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const lerp = (from, to, amount) => from + (to - from) * amount;
 const smooth = value => value * value * (3 - 2 * value);
@@ -122,18 +153,20 @@ export default class FighterAnimator {
     if (this.destroyed || this.action || this.isJumping) return;
 
     this.elapsed += Math.max(0, delta) / 1000;
-    const phase = this.elapsed * (this.movement > 0 ? 9 : 2.2);
+    const phase = this.elapsed * (this.movement > 0
+      ? MOVEMENT_ANIMATION.walkFrequency
+      : MOVEMENT_ANIMATION.idleFrequency);
     const stride = Math.sin(phase) * this.movement;
     const bounce = Math.abs(Math.cos(phase)) * this.movement;
 
     const pose = {
       ...BASE_POSE,
-      torso: { ...BASE_POSE.torso, y: -54 - bounce * 1.8 },
-      head: { ...BASE_POSE.head, y: -88 - bounce * 2.2 },
-      backArm: { ...BASE_POSE.backArm, rotation: 0.12 + stride * 0.42 },
-      frontArm: { ...BASE_POSE.frontArm, rotation: -0.15 - stride * 0.42 },
-      backLeg: { ...BASE_POSE.backLeg, rotation: -stride * 0.48 },
-      frontLeg: { ...BASE_POSE.frontLeg, rotation: stride * 0.48 }
+      torso: { ...BASE_POSE.torso, y: BASE_POSE.torso.y - bounce * MOVEMENT_ANIMATION.bodyBounce },
+      head: { ...BASE_POSE.head, y: BASE_POSE.head.y - bounce * MOVEMENT_ANIMATION.headBounce },
+      backArm: { ...BASE_POSE.backArm, rotation: BASE_POSE.backArm.rotation + stride * MOVEMENT_ANIMATION.armSwing },
+      frontArm: { ...BASE_POSE.frontArm, rotation: BASE_POSE.frontArm.rotation - stride * MOVEMENT_ANIMATION.armSwing },
+      backLeg: { ...BASE_POSE.backLeg, rotation: -stride * MOVEMENT_ANIMATION.legSwing },
+      frontLeg: { ...BASE_POSE.frontLeg, rotation: stride * MOVEMENT_ANIMATION.legSwing }
     };
 
     this.applyPose(pose);
@@ -160,15 +193,18 @@ export default class FighterAnimator {
     if (type !== "punch" && type !== "kick") {
       throw new RangeError(`Unsupported attack pose: ${type}`);
     }
-    const totalDuration = duration ?? (type === "kick" ? 315 : 330);
+    const totalDuration = duration ?? (type === "kick"
+      ? ANIMATION_TIMING.kickDuration
+      : ANIMATION_TIMING.punchDuration);
     return this.#playAction(type, POSES[type], totalDuration, [0.34, 0.66, 1]);
   }
 
-  playBlock({ duration = 140 } = {}) {
+  playBlock({ duration = ANIMATION_TIMING.blockDuration } = {}) {
     return this.#playAction("block", POSES.block, duration, [0.25, 1], true, "Sine.Out");
   }
 
-  playJump({ initialVelocity = 560, gravity = 1480 } = {}) {
+  playJump({ initialVelocity = ANIMATION_TIMING.jumpInitialVelocity,
+    gravity = ANIMATION_TIMING.jumpGravity } = {}) {
     if (!Number.isFinite(initialVelocity) || initialVelocity <= 0 ||
         !Number.isFinite(gravity) || gravity <= 0) {
       throw new RangeError("Jump velocity and gravity must be positive finite numbers");
@@ -217,29 +253,28 @@ export default class FighterAnimator {
   }
 
   #getJumpPose() {
-    const takeoffEnd = 0.16;
-    const landingStart = 0.8;
-    if (this.jumpProgress < takeoffEnd) {
+    if (this.jumpProgress < ANIMATION_TIMING.jumpTakeoffEnd) {
       return interpolatePose(this.jumpStartPose, POSES.jump,
-        smooth(this.jumpProgress / takeoffEnd));
+        smooth(this.jumpProgress / ANIMATION_TIMING.jumpTakeoffEnd));
     }
-    if (this.jumpProgress < landingStart) {
+    if (this.jumpProgress < ANIMATION_TIMING.jumpLandingStart) {
       return POSES.jump;
     }
     return interpolatePose(POSES.jump, BASE_POSE,
-      smooth((this.jumpProgress - landingStart) / (1 - landingStart)));
+      smooth((this.jumpProgress - ANIMATION_TIMING.jumpLandingStart) /
+        (1 - ANIMATION_TIMING.jumpLandingStart)));
   }
 
-  stopBlock({ duration = 140 } = {}) {
+  stopBlock({ duration = ANIMATION_TIMING.blockDuration } = {}) {
     if (this.action !== "block") return this;
     return this.#playAction("blockRelease", BASE_POSE, duration, [0.35, 1], false, "Sine.Out");
   }
 
-  playHurt({ duration = 360 } = {}) {
+  playHurt({ duration = ANIMATION_TIMING.hurtDuration } = {}) {
     return this.#playAction("hurt", POSES.hurt, duration, [0.25, 0.62, 1]);
   }
 
-  playKnockout({ duration = 280, direction = -this.rig.facing } = {}) {
+  playKnockout({ duration = ANIMATION_TIMING.knockoutDuration, direction = -this.rig.facing } = {}) {
     const target = {
       rig: {
         ...POSES.ko.rig,
@@ -249,7 +284,7 @@ export default class FighterAnimator {
     return this.#playAction("ko", target, duration, [0.18, 1], true, "Bounce.Out");
   }
 
-  playKoDeath({ duration = 520 } = {}) {
+  playKoDeath({ duration = ANIMATION_TIMING.koDeathDuration } = {}) {
     return this.#playAction("koDeath", POSES.koDeath, duration, [0.35, 1], true);
   }
 
@@ -260,7 +295,7 @@ export default class FighterAnimator {
 
     const driver = { progress: 0 };
     const neutral = this.currentPose ?? BASE_POSE;
-    const windup = interpolatePose(neutral, targetPose, 0.35);
+    const windup = interpolatePose(neutral, targetPose, ANIMATION_TIMING.actionWindup);
 
     this.actionTween = this.scene.tweens.add({
       targets: driver,
