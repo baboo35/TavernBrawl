@@ -26,6 +26,16 @@ const POSES = {
     frontArm: { x: -3, y: -64, rotation: -1.65 },
     backArm: { x: -16, y: -60, rotation: -1.35 }
   },
+  block: {
+    // Перенос стойки блока из GoatFighter.enterBlockPose() в goatdemo.html.
+    rig: { x: 0, y: 0, rotation: -0.06, scaleX: 1, scaleY: 1 },
+    torso: { x: -1, y: -52, rotation: -0.05, scaleX: 1, scaleY: 0.96 },
+    head: { x: 0, y: -83, rotation: 0.06 },
+    backArm: { x: 6, y: -68, rotation: -2.25 },
+    frontArm: { x: 3, y: -66, rotation: -2.05 },
+    backLeg: { x: -8, y: -32, rotation: 0.18 },
+    frontLeg: { x: 8, y: -32, rotation: -0.2 }
+  },
   hurt: {
     torso: { x: -3, y: -52, rotation: 0.22 },
     head: { x: -5, y: -83, rotation: 0.28 },
@@ -87,6 +97,7 @@ export default class FighterAnimator {
     this.movement = 0;
     this.action = null;
     this.actionTween = null;
+    this.currentPose = BASE_POSE;
     this.destroyed = false;
     this.applyPose(BASE_POSE);
   }
@@ -117,6 +128,7 @@ export default class FighterAnimator {
     this.applyPose(pose);
   }
   applyPose(pose) {
+    this.currentPose = pose;
     for (const [name, transform] of Object.entries(pose)) {
       if (name === "rig") {
         const { x, y, rotation, scaleX, scaleY } = transform;
@@ -139,6 +151,15 @@ export default class FighterAnimator {
     }
     const totalDuration = duration ?? (type === "kick" ? 315 : 330);
     return this.#playAction(type, POSES[type], totalDuration, [0.34, 0.66, 1]);
+  }
+
+  playBlock({ duration = 140 } = {}) {
+    return this.#playAction("block", POSES.block, duration, [0.25, 1], true, "Sine.Out");
+  }
+
+  stopBlock({ duration = 140 } = {}) {
+    if (this.action !== "block") return this;
+    return this.#playAction("blockRelease", BASE_POSE, duration, [0, 1], false, "Sine.Out");
   }
 
   playHurt({ duration = 360 } = {}) {
@@ -166,7 +187,7 @@ export default class FighterAnimator {
     this.action = name;
 
     const driver = { progress: 0 };
-    const neutral = BASE_POSE;
+    const neutral = this.currentPose ?? BASE_POSE;
     const windup = interpolatePose(neutral, targetPose, 0.35);
 
     this.actionTween = this.scene.tweens.add({
