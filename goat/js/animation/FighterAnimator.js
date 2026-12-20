@@ -104,6 +104,10 @@ export default class FighterAnimator {
     this.movement = 0;
     this.action = null;
     this.actionTween = null;
+    this.jumpTween = null;
+    this.isJumping = false;
+    this.jumpProgress = 0;
+    this.jumpStartPose = BASE_POSE;
     this.currentPose = BASE_POSE;
     this.destroyed = false;
     this.applyPose(BASE_POSE);
@@ -115,7 +119,7 @@ export default class FighterAnimator {
   }
 
   update(delta) {
-    if (this.destroyed || this.action) return;
+    if (this.destroyed || this.action || this.isJumping) return;
 
     this.elapsed += Math.max(0, delta) / 1000;
     const phase = this.elapsed * (this.movement > 0 ? 9 : 2.2);
@@ -165,53 +169,65 @@ export default class FighterAnimator {
   }
 
   playJump({ initialVelocity = 560, gravity = 1480 } = {}) {
-    if (this.destroyed || this.action === "ko" || this.action === "koDeath" ||
-        this.action === "jump") return this;
+    if (!Number.isFinite(initialVelocity) || initialVelocity <= 0 ||
+        !Number.isFinite(gravity) || gravity <= 0) {
+      throw new RangeError("Jump velocity and gravity must be positive finite numbers");
+    }
+    if (this.destroyed || this.isJumping ||
+        this.action === "ko" || this.action === "koDeath") return this;
 
     const duration = (2 * initialVelocity / gravity) * 1000;
     this.actionTween?.stop();
     this.actionTween = null;
+    this.action = null;
+    this.jumpTween?.stop();
+
     this.movement = 0;
-    this.action = "jump";
+    this.isJumping = true;
+    this.jumpProgress = 0;
+    this.jumpStartPose = this.currentPose ?? BASE_POSE;
     this.rig.setJumpHeight(0);
 
     const driver = { progress: 0 };
-    const neutral = this.currentPose ?? BASE_POSE;
-    const takeoffEnd = 0.16;
-    const landingStart = 0.8;
-
-    this.actionTween = this.scene.tweens.add({
+    this.jumpTween = this.scene.tweens.add({
       targets: driver,
       progress: 1,
       duration,
       ease: "Linear",
       onUpdate: () => {
-        const progress = driver.progress;
-        const elapsed = duration * progress / 1000;
+        this.jumpProgress = driver.progress;
+        const elapsed = duration * driver.progress / 1000;
         const height = Math.max(0,
           initialVelocity * elapsed - 0.5 * gravity * elapsed * elapsed);
         this.rig.setJumpHeight(height);
 
-        let pose;
-        if (progress < takeoffEnd) {
-          pose = interpolatePose(neutral, POSES.jump, smooth(progress / takeoffEnd));
-        } else if (progress < landingStart) {
-          pose = interpolatePose(POSES.jump, POSES.jump, 1);
-        } else {
-          pose = interpolatePose(POSES.jump, BASE_POSE,
-            smooth((progress - landingStart) / (1 - landingStart)));
-        }
-        this.applyPose(pose);
+        // Прыжок управляет высотой независимо от текущей анимации тела.
+        if (!this.action) this.applyPose(this.#getJumpPose());
       },
       onComplete: () => {
-        this.actionTween = null;
-        this.action = null;
+        this.jumpTween = null;
+        this.isJumping = false;
+        this.jumpProgress = 0;
         this.rig.setJumpHeight(0);
-        this.applyPose(BASE_POSE);
+        if (!this.action) this.applyPose(BASE_POSE);
       }
     });
 
     return this;
+  }
+
+  #getJumpPose() {
+    const takeoffEnd = 0.16;
+    const landingStart = 0.8;
+    if (this.jumpProgress < takeoffEnd) {
+      return interpolatePose(this.jumpStartPose, POSES.jump,
+        smooth(this.jumpProgress / takeoffEnd));
+    }
+    if (this.jumpProgress < landingStart) {
+      return POSES.jump;
+    }
+    return interpolatePose(POSES.jump, BASE_POSE,
+      smooth((this.jumpProgress - landingStart) / (1 - landingStart)));
   }
 
   stopBlock({ duration = 140 } = {}) {
@@ -240,8 +256,6 @@ export default class FighterAnimator {
   #playAction(name, targetPose, duration, phasePoints, terminal = false, ease = "Linear") {
     if (this.destroyed) return this;
     this.actionTween?.stop();
-    if (this.action === "jump") this.rig.setJumpHeight(0);
-    this.movement = 0;
     this.action = name;
 
     const driver = { progress: 0 };
@@ -274,7 +288,7 @@ export default class FighterAnimator {
         this.action = terminal ? name : null;
         const finalPose = terminal
           ? interpolatePose(BASE_POSE, targetPose, 1)
-          : neutral;
+          : (this.isJumping ? this.#getJumpPose() : BASE_POSE);
         this.applyPose(finalPose);
       }
     });
@@ -285,7 +299,11 @@ export default class FighterAnimator {
   reset() {
     this.actionTween?.stop();
     this.actionTween = null;
+    this.jumpTween?.stop();
+    this.jumpTween = null;
     this.action = null;
+    this.isJumping = false;
+    this.jumpProgress = 0;
     this.movement = 0;
     this.elapsed = 0;
     this.rig.setJumpHeight(0);
@@ -296,7 +314,10 @@ export default class FighterAnimator {
   destroy() {
     this.actionTween?.stop();
     this.actionTween = null;
+    this.jumpTween?.stop();
+    this.jumpTween = null;
     this.action = null;
+    this.isJumping = false;
     this.destroyed = true;
     this.scene = null;
     this.rig = null;
