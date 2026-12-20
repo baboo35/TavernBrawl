@@ -70,6 +70,7 @@ const ANIMATION_TIMING = {
   throwWindupDuration: 110,
   throwReleaseDuration: 85,
   throwRecoveryDuration: 120,
+  drinkDuration: 130,
   punchDuration: 330,
   kickDuration: 315,
   blockDuration: 140,
@@ -252,6 +253,46 @@ export default class FighterAnimator {
           pose = interpolatePose(releasePose, finalPose,
             smooth((p - releaseEnd) / (1 - releaseEnd)));
         }
+        this.applyPose(pose);
+      },
+      onComplete: () => {
+        this.actionTween = null;
+        this.action = null;
+        this.applyPose(this.isJumping ? this.#getJumpPose() : BASE_POSE);
+      }
+    });
+
+    return this;
+  }
+
+  playDrink({ duration = ANIMATION_TIMING.drinkDuration } = {}) {
+    if (this.destroyed || this.action === "ko" || this.action === "koDeath") return this;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new RangeError("Drink animation duration must be a positive finite number");
+    }
+
+    this.actionTween?.stop();
+    this.action = "drink";
+    this.movement = 0;
+
+    const neutral = this.currentPose ?? BASE_POSE;
+    const drinkPose = interpolatePose(neutral, {
+      frontArm: { ...BASE_POSE.frontArm, rotation: -2.35 },
+      head: { ...BASE_POSE.head, rotation: -0.25 }
+    }, 1);
+    const driver = { progress: 0 };
+
+    this.actionTween = this.scene.tweens.add({
+      targets: driver,
+      progress: 1,
+      duration: duration * 2,
+      ease: "Linear",
+      onUpdate: () => {
+        const p = driver.progress;
+        const finalPose = this.isJumping ? this.#getJumpPose() : BASE_POSE;
+        const pose = p < 0.5
+          ? interpolatePose(neutral, drinkPose, smooth(p / 0.5))
+          : interpolatePose(drinkPose, finalPose, smooth((p - 0.5) / 0.5));
         this.applyPose(pose);
       },
       onComplete: () => {
