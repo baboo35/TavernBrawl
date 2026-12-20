@@ -67,6 +67,9 @@ const POSES = {
 };
 
 const ANIMATION_TIMING = {
+  throwWindupDuration: 110,
+  throwReleaseDuration: 85,
+  throwRecoveryDuration: 120,
   punchDuration: 330,
   kickDuration: 315,
   blockDuration: 140,
@@ -198,6 +201,67 @@ export default class FighterAnimator {
       ? ANIMATION_TIMING.kickDuration
       : ANIMATION_TIMING.punchDuration);
     return this.#playAction(type, POSES[type], totalDuration, ACTION_PHASES.attack);
+  }
+
+  playThrow({
+    windupDuration = ANIMATION_TIMING.throwWindupDuration,
+    releaseDuration = ANIMATION_TIMING.throwReleaseDuration,
+    recoveryDuration = ANIMATION_TIMING.throwRecoveryDuration
+  } = {}) {
+    if (this.destroyed || this.action === "ko" || this.action === "koDeath") return this;
+
+    const durations = [windupDuration, releaseDuration, recoveryDuration];
+    if (durations.some(value => !Number.isFinite(value) || value < 0) ||
+        durations.reduce((sum, value) => sum + value, 0) <= 0) {
+      throw new RangeError("Throw animation durations must be non-negative finite numbers with a positive total");
+    }
+
+    this.actionTween?.stop();
+    this.action = "throw";
+    this.movement = 0;
+
+    const neutral = this.currentPose ?? BASE_POSE;
+    const windupPose = interpolatePose(neutral, {
+      frontArm: { ...BASE_POSE.frontArm, rotation: 0.95 }
+    }, 1);
+    const releasePose = interpolatePose(neutral, {
+      frontArm: { ...BASE_POSE.frontArm, rotation: -1.25 }
+    }, 1);
+    const totalDuration = durations.reduce((sum, value) => sum + value, 0);
+    const windupEnd = windupDuration / totalDuration;
+    const releaseEnd = (windupDuration + releaseDuration) / totalDuration;
+    const driver = { progress: 0 };
+
+    this.actionTween = this.scene.tweens.add({
+      targets: driver,
+      progress: 1,
+      duration: totalDuration,
+      ease: "Linear",
+      onUpdate: () => {
+        const p = driver.progress;
+        let pose;
+        if (p >= 1) {
+          pose = this.isJumping ? this.#getJumpPose() : BASE_POSE;
+        } else if (p < windupEnd) {
+          pose = interpolatePose(neutral, windupPose, smooth(p / windupEnd));
+        } else if (p < releaseEnd) {
+          pose = interpolatePose(windupPose, releasePose,
+            smooth((p - windupEnd) / (releaseEnd - windupEnd)));
+        } else {
+          const finalPose = this.isJumping ? this.#getJumpPose() : BASE_POSE;
+          pose = interpolatePose(releasePose, finalPose,
+            smooth((p - releaseEnd) / (1 - releaseEnd)));
+        }
+        this.applyPose(pose);
+      },
+      onComplete: () => {
+        this.actionTween = null;
+        this.action = null;
+        this.applyPose(this.isJumping ? this.#getJumpPose() : BASE_POSE);
+      }
+    });
+
+    return this;
   }
 
   playBlock({ duration = ANIMATION_TIMING.blockDuration } = {}) {
