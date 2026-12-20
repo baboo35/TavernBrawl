@@ -155,7 +155,7 @@ export default class BootScene extends Phaser.Scene {
       "DUMMY · WALK CYCLE", TEXT_STYLES.dummy).setOrigin(0.5);
 
     this.add.text(width / 2, height - SCENE_LAYOUT.controlsBottomOffset,
-      "1 Punch · 2 Mae Geri · 3 Hurt · 4 KO · 5 KODEATH · B Block (hold) · J Jump · T Throw · E Drink · R Reset",
+      "1 Punch · 2 Mae Geri · 3 Hurt · 4 KO · 5 KODEATH · B Block (hold) · J Jump · T Throw · E Drink · F Face · R Reset",
       TEXT_STYLES.controls
     ).setOrigin(0.5);
 
@@ -169,6 +169,7 @@ export default class BootScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-J", () => this.playerAnimator.playJump());
     this.input.keyboard?.on("keydown-T", () => this.playerAnimator.playThrow());
     this.input.keyboard?.on("keydown-E", () => this.playerAnimator.playDrink());
+    this.input.keyboard?.on("keydown-F", () => this.playerRig.setFacing(-this.playerRig.facing));
     this.input.keyboard?.on("keydown-R", () => this.playerAnimator.reset());
     this.events.once("shutdown", this.cleanup, this);
     this.events.once("destroy", this.cleanup, this);
