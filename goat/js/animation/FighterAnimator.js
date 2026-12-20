@@ -149,7 +149,6 @@ export default class FighterAnimator {
     const driver = { progress: 0 };
     const neutral = BASE_POSE;
     const windup = interpolatePose(neutral, targetPose, 0.35);
-    const recovery = interpolatePose(targetPose, neutral, 0.18);
 
     this.actionTween = this.scene.tweens.add({
       targets: driver,
@@ -168,7 +167,7 @@ export default class FighterAnimator {
           const recoveryProgress = (p - phasePoints[1]) / (1 - phasePoints[1]);
           pose = terminal
             ? interpolatePose(targetPose, targetPose, recoveryProgress)
-            : interpolatePose(recovery, neutral, smooth(recoveryProgress));
+            : interpolatePose(targetPose, neutral, smooth(recoveryProgress));
         }
         this.applyPose(pose);
       },
