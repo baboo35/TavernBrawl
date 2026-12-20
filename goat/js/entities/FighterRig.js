@@ -206,7 +206,9 @@ export default class FighterRig {
       throw new TypeError("A Phaser Game Object is required");
     }
     const matrix = object.getWorldTransformMatrix();
-    return matrix.transformPoint(localX - object.displayOriginX, localY - object.displayOriginY);
+    const originX = object.displayOriginX ?? 0;
+    const originY = object.displayOriginY ?? 0;
+    return matrix.transformPoint(localX - originX, localY - originY);
   }
 
   getWorldBounds(object, localRect) {
@@ -215,8 +217,8 @@ export default class FighterRig {
     }
 
     const matrix = object.getWorldTransformMatrix();
-    const originX = object.displayOriginX;
-    const originY = object.displayOriginY;
+    const originX = object.displayOriginX ?? 0;
+    const originY = object.displayOriginY ?? 0;
     const left = localRect.x - originX;
     const top = localRect.y - originY;
     const right = left + localRect.width;
