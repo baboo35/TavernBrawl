@@ -150,7 +150,7 @@ export default class FighterAnimator {
     const target = {
       rig: {
         ...POSES.ko.rig,
-        rotation: direction >= 0 ? Math.PI / 2 : -Math.PI / 2
+        rotation: (direction >= 0 ? Math.PI / 2 : -Math.PI / 2) * this.rig.facing
       }
     };
     return this.#playAction("ko", target, duration, [0.18, 1], true, "Bounce.Out");
