@@ -36,6 +36,13 @@ const POSES = {
     backLeg: { x: -8, y: -32, rotation: 0.18 },
     frontLeg: { x: 8, y: -32, rotation: -0.2 }
   },
+  jump: {
+    // Исходная поза прыжка из GoatFighter.jump() в goatdemo.html.
+    backLeg: { x: -6, y: -32, rotation: 0.35 },
+    frontLeg: { x: 7, y: -32, rotation: -0.45 },
+    backArm: { x: -7, y: -70, rotation: -0.6 },
+    frontArm: { x: 9, y: -70, rotation: -0.8 }
+  },
   hurt: {
     torso: { x: -3, y: -52, rotation: 0.22 },
     head: { x: -5, y: -83, rotation: 0.28 },
@@ -157,6 +164,56 @@ export default class FighterAnimator {
     return this.#playAction("block", POSES.block, duration, [0.25, 1], true, "Sine.Out");
   }
 
+  playJump({ initialVelocity = 560, gravity = 1480 } = {}) {
+    if (this.destroyed || this.action === "ko" || this.action === "koDeath" ||
+        this.action === "jump") return this;
+
+    const duration = (2 * initialVelocity / gravity) * 1000;
+    this.actionTween?.stop();
+    this.actionTween = null;
+    this.movement = 0;
+    this.action = "jump";
+    this.rig.setJumpHeight(0);
+
+    const driver = { progress: 0 };
+    const neutral = this.currentPose ?? BASE_POSE;
+    const takeoffEnd = 0.16;
+    const landingStart = 0.8;
+
+    this.actionTween = this.scene.tweens.add({
+      targets: driver,
+      progress: 1,
+      duration,
+      ease: "Linear",
+      onUpdate: () => {
+        const progress = driver.progress;
+        const elapsed = duration * progress / 1000;
+        const height = Math.max(0,
+          initialVelocity * elapsed - 0.5 * gravity * elapsed * elapsed);
+        this.rig.setJumpHeight(height);
+
+        let pose;
+        if (progress < takeoffEnd) {
+          pose = interpolatePose(neutral, POSES.jump, smooth(progress / takeoffEnd));
+        } else if (progress < landingStart) {
+          pose = interpolatePose(POSES.jump, POSES.jump, 1);
+        } else {
+          pose = interpolatePose(POSES.jump, BASE_POSE,
+            smooth((progress - landingStart) / (1 - landingStart)));
+        }
+        this.applyPose(pose);
+      },
+      onComplete: () => {
+        this.actionTween = null;
+        this.action = null;
+        this.rig.setJumpHeight(0);
+        this.applyPose(BASE_POSE);
+      }
+    });
+
+    return this;
+  }
+
   stopBlock({ duration = 140 } = {}) {
     if (this.action !== "block") return this;
     return this.#playAction("blockRelease", BASE_POSE, duration, [0.35, 1], false, "Sine.Out");
@@ -183,6 +240,7 @@ export default class FighterAnimator {
   #playAction(name, targetPose, duration, phasePoints, terminal = false, ease = "Linear") {
     if (this.destroyed) return this;
     this.actionTween?.stop();
+    if (this.action === "jump") this.rig.setJumpHeight(0);
     this.movement = 0;
     this.action = name;
 
@@ -230,6 +288,7 @@ export default class FighterAnimator {
     this.action = null;
     this.movement = 0;
     this.elapsed = 0;
+    this.rig.setJumpHeight(0);
     this.applyPose(BASE_POSE);
     return this;
   }
