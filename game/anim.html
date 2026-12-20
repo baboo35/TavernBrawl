@@ -19,25 +19,17 @@ canvas { display: block; }
 <div id="info">
   <div id="state-name">IDLE</div>
   <div id="controls">
-    <span>1</span> idle &nbsp; <span>2</span> walk &nbsp; <span>3</span> jump &nbsp; <span>4</span> punch &nbsp; <span>5</span> kick &nbsp; <span>6</span> block &nbsp; <span>7</span> magic &nbsp; <span>8</span> hurt &nbsp; <span>0</span> down<br>
-    <span>←→</span> move &nbsp; <span>A/D</span> move &nbsp; <span>Q/E</span> rotate &nbsp; <span>Space</span> respawn<br>
-    <span>R</span> hit from left (fall right) &nbsp; <span>L</span> hit from right (fall left)
+    <span>1</span> idle &nbsp; <span>2</span> walk &nbsp; <span>3</span> jump &nbsp; <span>4</span> punch &nbsp; <span>5</span> kick &nbsp; <span>6</span> block &nbsp; <span>7</span> hurt &nbsp; <span>0</span> KO &nbsp; <span>9</span> recover<br>
+    <span>J</span> jump &nbsp; <span>K</span> kick &nbsp; <span>L</span> punch &nbsp; <span>B</span> block &nbsp; <span>1</span> mug &nbsp; <span>2</span> stick &nbsp; <span>3</span> throw &nbsp; <span>4</span> hit self &nbsp; <span>H</span> hitboxes
   </div>
 </div>
 <script src="js/lib/phaser.min.js"></script>
 <script src="js/i18n.js"></script>
-<script src="js/renderer/layered-fighter.js"></script>
-<script src="js/entities/layered-fighter.js"></script>
+<script src="js/renderer/rig-goat.js"></script>
+<script src="js/entities/rig-fighter.js"></script>
 <script>
 loadTranslations('./assets/lang/').then(function() {
   applyLang();
-  var gameState = 'idle';
-  var animTimer = 0;
-  var dir = 1;
-  var moveX = 0;
-  var moveY = 0;
-  var fallAngle = 0;
-  var fallDir = 1;
 
   var game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -51,62 +43,54 @@ loadTranslations('./assets/lang/').then(function() {
       },
       create: function() {
         this.fighterData = this.cache.json.get('fighter');
-        this.fighter = new LayeredFighter(this, 400, 300, this.fighterData, null);
+        buildGoatTextures(this);
+        this.fighter = new RigFighter(this, 400, 300);
         this.stateText = document.getElementById('state-name');
-        console.log('=== Layered Fighter ready!');
-        
-        // Клавиши
+        console.log('=== Rig Fighter ready!');
+
         this.cursors = this.input.keyboard.createCursorKeys();
         this.keyW = this.input.keyboard.addKey('w');
         this.keyS = this.input.keyboard.addKey('s');
         this.keyA = this.input.keyboard.addKey('a');
         this.keyD = this.input.keyboard.addKey('d');
-        this.keyQ = this.input.keyboard.addKey('q');
-        this.keyE = this.input.keyboard.addKey('e');
-        
-        this.input.keyboard.on('keydown', function(event) {
+        this.keyJ = this.input.keyboard.addKey('j');
+        this.keyK = this.input.keyboard.addKey('k');
+        this.keyL = this.input.keyboard.addKey('l');
+        this.keyB = this.input.keyboard.addKey('b');
+        this.keyH = this.input.keyboard.addKey('h');
+
+        this.input.keyboard.on('keydown', (event) => {
           var code = event.code;
-          if (code === 'Digit1') gameState = 'idle';
-          if (code === 'Digit2') gameState = 'walk';
-          if (code === 'Digit3') gameState = 'jump';
-          if (code === 'Digit4') gameState = 'punch';
-          if (code === 'Digit5') gameState = 'kick';
-          if (code === 'Digit6') gameState = 'block';
-          if (code === 'Digit7') gameState = 'magic';
-          if (code === 'Digit8') gameState = 'hurt';
-          if (code === 'Digit0') { fallDir = dir; gameState = 'down'; }
+          if (code === 'Digit1') this.fighter.equip('prop-mug');
+          if (code === 'Digit2') this.fighter.equip('prop-stick');
+          if (code === 'Digit3') {
+            var proj = this.fighter.releaseHeldItem();
+            if (proj) console.log('Thrown:', proj.key);
+          }
+          if (code === 'Digit4') this.fighter.takeHit(15, -this.fighter.facing);
+          if (code === 'Digit0') this.fighter.knockOut(-this.fighter.facing);
+          if (code === 'Digit9') this.fighter.recover();
         });
+
+        this.keyJ.on('down', () => { this.fighter.jump(); }, this);
+        this.keyK.on('down', () => { this.fighter.kick(); }, this);
+        this.keyL.on('down', () => { this.fighter.punch(); }, this);
+        this.keyB.on('down', () => { this.fighter.setBlock(true); }, this);
+        this.keyB.on('up', () => { this.fighter.setBlock(false); }, this);
+        this.keyH.on('down', () => { console.log('Hurtbox:', JSON.stringify(this.fighter.getHurtbox())); }, this);
+
+        this.arenaBounds = { left: 44, right: 756, top: 150, bottom: 430 };
       },
       update: function(time, delta) {
-        // Движение
-        moveX = 0;
-        moveY = 0;
-        if (this.cursors.left.isDown || this.keyA.isDown) moveX = -2;
-        if (this.cursors.right.isDown || this.keyD.isDown) moveX = 2;
-        if (this.cursors.up.isDown || this.keyW.isDown) moveY = -2;
-        if (this.cursors.down.isDown || this.keyS.isDown) moveY = 2;
-        if (this.keyQ.isDown) dir = -1;
-        if (this.keyE.isDown) dir = 1;
-        if (this.cursors.space.isDown) { gameState = 'idle'; this.fighter.z = 0; }
-        
-        this.fighter.x += moveX;
-        this.fighter.y += moveY;
-        this.fighter.dir = dir;
-        
-        // Прыжок
-        if (gameState === 'jump') {
-          this.fighter.z = 30 + Math.sin(animTimer) * 20;
-        } else {
-          this.fighter.z = 0;
-        }
-        animTimer += delta * 0.1;
-        
-        // Состояние
-        this.fighter.setState(gameState);
-        this.fighter.fallDir = fallDir;
-        this.fighter.update(delta);
-        
-        this.stateText.textContent = gameState.toUpperCase();
+        var dt = Math.min(delta / 1000, 0.05);
+        var moveX = 0, moveY = 0;
+        if (this.cursors.left.isDown || this.keyA.isDown) moveX -= 1;
+        if (this.cursors.right.isDown || this.keyD.isDown) moveX += 1;
+        if (this.cursors.up.isDown || this.keyW.isDown) moveY -= 1;
+        if (this.cursors.down.isDown || this.keyS.isDown) moveY += 1;
+
+        this.fighter.updateFighter(dt, moveX, moveY, this.arenaBounds);
+        this.stateText.textContent = this.fighter.state;
       }
     }
   });
