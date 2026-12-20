@@ -117,6 +117,27 @@ export default class FighterAnimator {
     this.applyPose(pose);
   }
 
+  #ensureRigVisible() {
+    // KO-анимации являются терминальными по позе, но не должны скрывать бойца.
+    // Явно восстанавливаем видимость всего дерева на случай, если её менял
+    // внешний код или предыдущий визуальный эффект.
+    const objects = [
+      this.rig.container,
+      this.rig.shadow,
+      this.rig.rig,
+      this.rig.body,
+      this.rig.handSocket,
+      ...Object.values(this.rig.parts),
+      this.rig.weapon
+    ];
+
+    for (const object of objects) {
+      if (!object || object.destroyed) continue;
+      object.setVisible?.(true);
+      object.setAlpha?.(1);
+    }
+  }
+
   applyPose(pose) {
     for (const [name, transform] of Object.entries(pose)) {
       if (name === "rig") {
@@ -195,6 +216,7 @@ export default class FighterAnimator {
         this.actionTween = null;
         this.action = terminal ? name : null;
         this.applyPose(terminal ? targetPose : neutral);
+        this.#ensureRigVisible();
       }
     });
 
