@@ -119,7 +119,7 @@ export default class FighterAnimator {
   }
 
   update(delta) {
-    if (this.destroyed || this.action) return;
+    if (this.destroyed || this.action || this.isJumping) return;
 
     this.elapsed += Math.max(0, delta) / 1000;
     const phase = this.elapsed * (this.movement > 0 ? 9 : 2.2);
