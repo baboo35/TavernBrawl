@@ -116,28 +116,6 @@ export default class FighterAnimator {
 
     this.applyPose(pose);
   }
-
-  #ensureRigVisible() {
-    // KO-анимации являются терминальными по позе, но не должны скрывать бойца.
-    // Явно восстанавливаем видимость всего дерева на случай, если её менял
-    // внешний код или предыдущий визуальный эффект.
-    const objects = [
-      this.rig.container,
-      this.rig.shadow,
-      this.rig.rig,
-      this.rig.body,
-      this.rig.handSocket,
-      ...Object.values(this.rig.parts),
-      this.rig.weapon
-    ];
-
-    for (const object of objects) {
-      if (!object || object.destroyed) continue;
-      object.setVisible?.(true);
-      object.setAlpha?.(1);
-    }
-  }
-
   applyPose(pose) {
     for (const [name, transform] of Object.entries(pose)) {
       if (name === "rig") {
@@ -171,7 +149,7 @@ export default class FighterAnimator {
     const target = {
       rig: {
         ...POSES.ko.rig,
-        rotation: (direction >= 0 ? Math.PI / 2 : -Math.PI / 2) * this.rig.facing
+        rotation: direction >= 0 ? Math.PI / 2 : -Math.PI / 2
       }
     };
     return this.#playAction("ko", target, duration, [0.18, 1], true, "Bounce.Out");
@@ -204,19 +182,21 @@ export default class FighterAnimator {
         } else if (p < phasePoints[1]) {
           pose = interpolatePose(windup, targetPose,
             smooth((p - phasePoints[0]) / (phasePoints[1] - phasePoints[0])));
+        } else if (terminal) {
+          pose = targetPose;
         } else {
           const recoveryProgress = (p - phasePoints[1]) / (1 - phasePoints[1]);
-          pose = terminal
-            ? interpolatePose(targetPose, targetPose, recoveryProgress)
-            : interpolatePose(targetPose, neutral, smooth(recoveryProgress));
+          pose = interpolatePose(targetPose, neutral, smooth(recoveryProgress));
         }
         this.applyPose(pose);
       },
       onComplete: () => {
         this.actionTween = null;
         this.action = terminal ? name : null;
-        this.applyPose(terminal ? targetPose : neutral);
-        this.#ensureRigVisible();
+        const finalPose = terminal
+          ? interpolatePose(BASE_POSE, targetPose, 1)
+          : neutral;
+        this.applyPose(finalPose);
       }
     });
 
