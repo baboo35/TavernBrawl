@@ -71,7 +71,7 @@ export default class BootScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.add.text(width / 2, height - 24,
-      "1 Punch · 2 Mae Geri · 3 Hurt · 4 KO · 5 KODEATH · B Block (hold) · R Reset",
+      "1 Punch · 2 Mae Geri · 3 Hurt · 4 KO · 5 KODEATH · B Block (hold) · J Jump · R Reset",
       {
         fontFamily: "monospace",
         fontSize: "12px",
@@ -86,6 +86,7 @@ export default class BootScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-FIVE", () => this.playerAnimator.playKoDeath());
     this.input.keyboard?.on("keydown-B", () => this.playerAnimator.playBlock());
     this.input.keyboard?.on("keyup-B", () => this.playerAnimator.stopBlock());
+    this.input.keyboard?.on("keydown-J", () => this.playerAnimator.playJump());
     this.input.keyboard?.on("keydown-R", () => this.playerAnimator.reset());
     this.events.once("shutdown", this.cleanup, this);
     this.events.once("destroy", this.cleanup, this);
