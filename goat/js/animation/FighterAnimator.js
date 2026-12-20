@@ -159,7 +159,7 @@ export default class FighterAnimator {
 
   stopBlock({ duration = 140 } = {}) {
     if (this.action !== "block") return this;
-    return this.#playAction("blockRelease", BASE_POSE, duration, [0, 1], false, "Sine.Out");
+    return this.#playAction("blockRelease", BASE_POSE, duration, [0.35, 1], false, "Sine.Out");
   }
 
   playHurt({ duration = 360 } = {}) {
