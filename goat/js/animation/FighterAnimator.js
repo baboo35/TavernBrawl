@@ -240,7 +240,9 @@ export default class FighterAnimator {
       onUpdate: () => {
         const p = driver.progress;
         let pose;
-        if (p < windupEnd) {
+        if (p >= 1) {
+          pose = this.isJumping ? this.#getJumpPose() : BASE_POSE;
+        } else if (p < windupEnd) {
           pose = interpolatePose(neutral, windupPose, smooth(p / windupEnd));
         } else if (p < releaseEnd) {
           pose = interpolatePose(windupPose, releasePose,
