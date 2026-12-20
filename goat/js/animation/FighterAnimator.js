@@ -122,9 +122,9 @@ export default class FighterAnimator {
       if (name === "rig") {
         const { x, y, rotation, scaleX, scaleY } = transform;
         const root = this.rig.rig;
-        if (x !== undefined) root.x = x;
+        if (x !== undefined) root.x = x * this.rig.facing;
         if (y !== undefined) root.y = -this.rig.jumpHeight + y;
-        if (rotation !== undefined) root.rotation = rotation;
+        if (rotation !== undefined) root.rotation = rotation * this.rig.facing;
         if (scaleX !== undefined) root.scaleX = this.rig.facing * scaleX;
         if (scaleY !== undefined) root.scaleY = scaleY;
         continue;
