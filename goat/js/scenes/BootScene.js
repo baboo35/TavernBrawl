@@ -94,6 +94,8 @@ export default class BootScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (this.cleanedUp) return;
+    this.cleanedUp = true;
     this.playerAnimator?.destroy();
     this.dummyAnimator?.destroy();
     this.playerRig?.destroy();
