@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17100b">
+  <title>Tavern Brawl — GOAT</title>
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app__header">
+      <h1>Tavern Brawl</h1>
+      <p>Новая версия · техническая основа</p>
+    </header>
+    <div id="game-container" class="game-container" aria-label="Игровая сцена"></div>
+    <footer class="app__footer">
+      <span>GOAT prototype</span>
+      <span>Этап 2 · каркас проекта</span>
+    </footer>
+  </main>
+
+  <!-- Phaser загружается из локальной копии старого проекта. -->
+  <script src="../game/js/lib/phaser.min.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
