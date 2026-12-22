@@ -380,11 +380,18 @@ export default class FighterAnimator {
     return this.#playAction("hurt", POSES.hurt, duration, ACTION_PHASES.hurt);
   }
 
-  playKnockout({ duration = ANIMATION_TIMING.knockoutDuration, direction = -this.rig.facing } = {}) {
+  playKnockout({ duration = ANIMATION_TIMING.knockoutDuration, hitDirection = 1 } = {}) {
+    if (hitDirection !== -1 && hitDirection !== 1) {
+      throw new RangeError("Knockout hitDirection must be -1 (source left) or 1 (source right)");
+    }
+
+    // Падаем от источника удара. applyPose() дополнительно зеркалит локальный
+    // угол через facing, поэтому здесь заранее переводим мировой знак в локальный.
+    const fallDirection = -hitDirection;
     const target = {
       rig: {
         ...POSES.ko.rig,
-        rotation: direction >= 0 ? Math.PI / 2 : -Math.PI / 2
+        rotation: fallDirection * this.rig.facing * Math.PI / 2
       }
     };
     return this.#playAction("ko", target, duration, ACTION_PHASES.knockout, true, "Bounce.Out");
