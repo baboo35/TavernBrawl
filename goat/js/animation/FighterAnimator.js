@@ -403,7 +403,7 @@ export default class FighterAnimator {
   }
 
   playRecover({ duration = ANIMATION_TIMING.recoverDuration } = {}) {
-    if (this.destroyed || this.action !== "ko") return this;
+    if (this.destroyed || this.action !== "ko" || this.actionTween) return this;
     if (!Number.isFinite(duration) || duration <= 0) {
       throw new RangeError("Recover animation duration must be a positive finite number");
     }
