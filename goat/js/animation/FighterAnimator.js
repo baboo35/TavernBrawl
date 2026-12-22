@@ -424,20 +424,10 @@ export default class FighterAnimator {
     this.movement = 0;
     this.action = "recover";
 
-    // KO stores its root rotation in the facing space captured at impact.
-    // Rebase that rotation to the fighter's CURRENT facing before recovery,
-    // then release the KO facing lock. This preserves the lying world angle
-    // while rotating upright without changing the selected facing direction.
-    const lockedFacing = this.actionFacing ?? this.rig.facing;
-    const currentFacing = this.rig.facing;
-    const currentPose = this.currentPose ?? POSES.ko;
-    const startPose = {
-      ...currentPose,
-      rig: {
-        ...currentPose.rig,
-        rotation: (currentPose.rig?.rotation ?? 0) * lockedFacing / currentFacing
-      }
-    };
+    // RECOVER управляет только фактическим углом rig в мировом пространстве.
+    // Facing может свободно меняться во время анимации и не влияет на вращение.
+    const startRotation = this.rig.rig.rotation;
+    const startPose = this.currentPose ?? POSES.ko;
     this.actionFacing = null;
 
     const driver = { progress: 0 };
@@ -447,7 +437,15 @@ export default class FighterAnimator {
       duration,
       ease: "Linear",
       onUpdate: () => {
-        this.applyPose(interpolatePose(startPose, BASE_POSE, smooth(driver.progress)));
+        const progress = smooth(driver.progress);
+        const pose = interpolatePose(startPose, BASE_POSE, progress);
+
+        // Не позволяем applyPose() пересчитать rotation через facing.
+        this.applyPose({
+          ...pose,
+          rig: { ...pose.rig, rotation: 0 }
+        });
+        this.rig.rig.rotation = lerp(startRotation, 0, progress);
       },
       onComplete: () => {
         this.actionTween = null;
