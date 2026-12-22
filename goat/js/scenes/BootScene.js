@@ -162,7 +162,9 @@ export default class BootScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-ONE", () => this.playerAnimator.playAttack("punch"));
     this.input.keyboard?.on("keydown-TWO", () => this.playerAnimator.playAttack("kick"));
     this.input.keyboard?.on("keydown-THREE", () => this.playerAnimator.playHurt());
-    this.input.keyboard?.on("keydown-FOUR", () => this.playerAnimator.playKnockout({\n      hitDirection: Math.sign(this.dummyRig.container.x - this.playerRig.container.x) || 1\n    }));
+    this.input.keyboard?.on("keydown-FOUR", () => this.playerAnimator.playKnockout({
+      hitDirection: Math.sign(this.dummyRig.container.x - this.playerRig.container.x) || 1
+    }));
     this.input.keyboard?.on("keydown-FIVE", () => this.playerAnimator.playKoDeath());
     this.input.keyboard?.on("keydown-B", () => this.playerAnimator.playBlock());
     this.input.keyboard?.on("keyup-B", () => this.playerAnimator.stopBlock());
