@@ -437,6 +437,7 @@ export default class FighterAnimator {
       onComplete: () => {
         this.actionTween = null;
         this.action = null;
+        this.actionFacing = null;
         this.applyPose(BASE_POSE);
       }
     });
@@ -548,6 +549,7 @@ export default class FighterAnimator {
     this.jumpTween?.stop();
     this.jumpTween = null;
     this.action = null;
+    this.actionFacing = null;
     this.isJumping = false;
     this.destroyed = true;
     this.scene = null;
