@@ -78,6 +78,7 @@ const ANIMATION_TIMING = {
   knockoutDuration: 280,
   koDeathDuration: 520,
   recoverDuration: 420,
+  resurrectDuration: 650,
   jumpInitialVelocity: 560,
   jumpGravity: 1480,
   jumpTakeoffEnd: 0.16,
@@ -142,6 +143,7 @@ export default class FighterAnimator {
     this.action = null;
     this.actionTween = null;
     this.jumpTween = null;
+    this.actionFacing = null;
     this.isJumping = false;
     this.jumpProgress = 0;
     this.jumpStartPose = BASE_POSE;
@@ -183,10 +185,11 @@ export default class FighterAnimator {
       if (name === "rig") {
         const { x, y, rotation, scaleX, scaleY } = transform;
         const root = this.rig.rig;
-        if (x !== undefined) root.x = x * this.rig.facing;
+        const facing = this.actionFacing ?? this.rig.facing;
+        if (x !== undefined) root.x = x * facing;
         if (y !== undefined) root.y = -this.rig.jumpHeight + y;
-        if (rotation !== undefined) root.rotation = rotation * this.rig.facing;
-        if (scaleX !== undefined) root.scaleX = this.rig.facing * scaleX;
+        if (rotation !== undefined) root.rotation = rotation * facing;
+        if (scaleX !== undefined) root.scaleX = facing * scaleX;
         if (scaleY !== undefined) root.scaleY = scaleY;
         continue;
       }
@@ -386,13 +389,15 @@ export default class FighterAnimator {
       throw new RangeError("Knockout hitDirection must be -1 (source left) or 1 (source right)");
     }
 
-    // Падаем от источника удара. applyPose() дополнительно зеркалит локальный
-    // угол через facing, поэтому здесь заранее переводим мировой знак в локальный.
+    // Фиксируем facing на всю KO-последовательность: смена F во время tween
+    // не должна менять мировое направление уже начавшегося падения.
+    this.actionFacing = this.rig.facing;
+    // Падаем от источника удара. applyPose() зеркалит угол через actionFacing.
     const fallDirection = -hitDirection;
     const target = {
       rig: {
         ...POSES.ko.rig,
-        rotation: fallDirection * this.rig.facing * Math.PI / 2
+        rotation: fallDirection * this.actionFacing * Math.PI / 2
       }
     };
     return this.#playAction("ko", target, duration, ACTION_PHASES.knockout, true, "Bounce.Out");
@@ -432,6 +437,42 @@ export default class FighterAnimator {
       onComplete: () => {
         this.actionTween = null;
         this.action = null;
+        this.actionFacing = null;
+        this.applyPose(BASE_POSE);
+      }
+    });
+
+    return this;
+  }
+
+  playResurrect({ duration = ANIMATION_TIMING.resurrectDuration } = {}) {
+    if (this.destroyed || this.action !== "koDeath" || this.actionTween) return this;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new RangeError("Resurrect animation duration must be a positive finite number");
+    }
+
+    this.jumpTween?.stop();
+    this.jumpTween = null;
+    this.isJumping = false;
+    this.jumpProgress = 0;
+    this.rig.setJumpHeight(0);
+    this.movement = 0;
+    this.action = "resurrect";
+
+    const startPose = this.currentPose ?? POSES.koDeath;
+    const driver = { progress: 0 };
+    this.actionTween = this.scene.tweens.add({
+      targets: driver,
+      progress: 1,
+      duration,
+      ease: "Linear",
+      onUpdate: () => {
+        this.applyPose(interpolatePose(startPose, BASE_POSE, smooth(driver.progress)));
+      },
+      onComplete: () => {
+        this.actionTween = null;
+        this.action = null;
+        this.actionFacing = null;
         this.applyPose(BASE_POSE);
       }
     });
@@ -492,6 +533,7 @@ export default class FighterAnimator {
     this.jumpTween?.stop();
     this.jumpTween = null;
     this.action = null;
+    this.actionFacing = null;
     this.isJumping = false;
     this.jumpProgress = 0;
     this.movement = 0;
@@ -507,6 +549,7 @@ export default class FighterAnimator {
     this.jumpTween?.stop();
     this.jumpTween = null;
     this.action = null;
+    this.actionFacing = null;
     this.isJumping = false;
     this.destroyed = true;
     this.scene = null;
