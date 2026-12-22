@@ -424,7 +424,12 @@ export default class FighterAnimator {
     this.movement = 0;
     this.action = "recover";
 
+    // RECOVER управляет только фактическим углом rig в мировом пространстве.
+    // Facing может свободно меняться во время анимации и не влияет на вращение.
+    const startRotation = this.rig.rig.rotation;
     const startPose = this.currentPose ?? POSES.ko;
+    this.actionFacing = null;
+
     const driver = { progress: 0 };
     this.actionTween = this.scene.tweens.add({
       targets: driver,
@@ -432,7 +437,15 @@ export default class FighterAnimator {
       duration,
       ease: "Linear",
       onUpdate: () => {
-        this.applyPose(interpolatePose(startPose, BASE_POSE, smooth(driver.progress)));
+        const progress = smooth(driver.progress);
+        const pose = interpolatePose(startPose, BASE_POSE, progress);
+
+        // Не позволяем applyPose() пересчитать rotation через facing.
+        this.applyPose({
+          ...pose,
+          rig: { ...pose.rig, rotation: 0 }
+        });
+        this.rig.rig.rotation = lerp(startRotation, 0, progress);
       },
       onComplete: () => {
         this.actionTween = null;
