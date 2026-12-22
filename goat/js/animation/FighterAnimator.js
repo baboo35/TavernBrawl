@@ -188,7 +188,9 @@ export default class FighterAnimator {
         const facing = this.actionFacing ?? this.rig.facing;
         if (x !== undefined) root.x = x * facing;
         if (y !== undefined) root.y = -this.rig.jumpHeight + y;
-        if (rotation !== undefined) root.rotation = rotation * facing;
+        if (rotation !== undefined) {
+          root.rotation = this.action === "ko" ? rotation : rotation * facing;
+        }
         if (scaleX !== undefined) root.scaleX = facing * scaleX;
         if (scaleY !== undefined) root.scaleY = scaleY;
         continue;
@@ -397,7 +399,7 @@ export default class FighterAnimator {
     const target = {
       rig: {
         ...POSES.ko.rig,
-        rotation: fallDirection * this.actionFacing * Math.PI / 2
+        rotation: fallDirection * Math.PI / 2
       }
     };
     return this.#playAction("ko", target, duration, ACTION_PHASES.knockout, true, "Bounce.Out");
