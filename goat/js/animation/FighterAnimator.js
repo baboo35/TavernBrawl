@@ -424,7 +424,22 @@ export default class FighterAnimator {
     this.movement = 0;
     this.action = "recover";
 
-    const startPose = this.currentPose ?? POSES.ko;
+    // KO stores its root rotation in the facing space captured at impact.
+    // Rebase that rotation to the fighter's CURRENT facing before recovery,
+    // then release the KO facing lock. This preserves the lying world angle
+    // while rotating upright without changing the selected facing direction.
+    const lockedFacing = this.actionFacing ?? this.rig.facing;
+    const currentFacing = this.rig.facing;
+    const currentPose = this.currentPose ?? POSES.ko;
+    const startPose = {
+      ...currentPose,
+      rig: {
+        ...currentPose.rig,
+        rotation: (currentPose.rig?.rotation ?? 0) * lockedFacing / currentFacing
+      }
+    };
+    this.actionFacing = null;
+
     const driver = { progress: 0 };
     this.actionTween = this.scene.tweens.add({
       targets: driver,
