@@ -77,6 +77,7 @@ const ANIMATION_TIMING = {
   hurtDuration: 360,
   knockoutDuration: 280,
   koDeathDuration: 520,
+  recoverDuration: 420,
   jumpInitialVelocity: 560,
   jumpGravity: 1480,
   jumpTakeoffEnd: 0.16,
@@ -399,6 +400,43 @@ export default class FighterAnimator {
 
   playKoDeath({ duration = ANIMATION_TIMING.koDeathDuration } = {}) {
     return this.#playAction("koDeath", POSES.koDeath, duration, ACTION_PHASES.koDeath, true);
+  }
+
+  playRecover({ duration = ANIMATION_TIMING.recoverDuration } = {}) {
+    if (this.destroyed || this.action !== "ko") return this;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new RangeError("Recover animation duration must be a positive finite number");
+    }
+
+    // KO may have interrupted a jump. Recovery starts on the arena floor.
+    this.jumpTween?.stop();
+    this.jumpTween = null;
+    this.isJumping = false;
+    this.jumpProgress = 0;
+    this.rig.setJumpHeight(0);
+
+    this.actionTween?.stop();
+    this.movement = 0;
+    this.action = "recover";
+
+    const startPose = this.currentPose ?? POSES.ko;
+    const driver = { progress: 0 };
+    this.actionTween = this.scene.tweens.add({
+      targets: driver,
+      progress: 1,
+      duration,
+      ease: "Linear",
+      onUpdate: () => {
+        this.applyPose(interpolatePose(startPose, BASE_POSE, smooth(driver.progress)));
+      },
+      onComplete: () => {
+        this.actionTween = null;
+        this.action = null;
+        this.applyPose(BASE_POSE);
+      }
+    });
+
+    return this;
   }
 
   #playAction(name, targetPose, duration, phasePoints, terminal = false, ease = "Linear") {
